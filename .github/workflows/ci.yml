@@ -54,4 +54,5 @@ jobs:
           tests/test_postgres_persistence.py
           tests/test_postgres_remediation.py
           tests/test_postgres_remediation_cli.py
+          tests/test_postgres_child_rls.py
           tests/test_import_service.py
