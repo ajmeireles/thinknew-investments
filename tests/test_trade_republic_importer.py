@@ -95,3 +95,35 @@ def test_source_fx_rate_and_timestamp_are_preserved() -> None:
     assert event["fx_rate_timestamp"] == "2026-01-01T14:30:00Z"
     assert event["raw"]["fx_rate"] == "0.9090909090909091"
     assert event["raw"]["fx_rate_timestamp"] == "2026-01-01T14:30:00Z"
+
+
+def test_currency_codes_are_normalized_at_ingestion() -> None:
+    row = {
+        "date": "2026-01-01",
+        "type": "BUY",
+        "amount": "-10.00",
+        "currency": "eur",
+        "transaction_id": "currency-001",
+    }
+
+    event = normalize_row(row)
+
+    assert event["currency"] == "EUR"
+    assert event["raw"]["currency"] == "eur"
+
+
+def test_invalid_source_currency_is_rejected_at_ingestion() -> None:
+    row = {
+        "date": "2026-01-01",
+        "type": "BUY",
+        "amount": "-10.00",
+        "currency": "EURO",
+        "transaction_id": "currency-002",
+    }
+
+    try:
+        normalize_row(row)
+    except ValueError as exc:
+        assert "currency" in str(exc)
+    else:
+        raise AssertionError("invalid source currency was accepted")
