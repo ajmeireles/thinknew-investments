@@ -24,6 +24,11 @@ def require_destructive_test_database(database_url: str) -> dict[str, Any]:
             "destructive integration tests require "
             "ALLOW_DESTRUCTIVE_TEST_DB=1"
         )
+    host = info.get("host", "")
+    if host not in {"localhost", "127.0.0.1", "::1"}:
+        raise RuntimeError(
+            "destructive integration tests require a local PostgreSQL host"
+        )
     return info
 
 
