@@ -12,6 +12,7 @@ from investment_ledger.cost_basis import (
 
 
 POOL = CostBasisPoolKey(
+    tenant_id="tenant-1",
     subject_id="subject-1",
     instrument_id="instrument-1",
     institution_id="broker-1",
@@ -64,6 +65,7 @@ def test_fifo_consumes_oldest_lots_first_and_supports_partial_lots() -> None:
 
 def test_fifo_rejects_lots_from_another_institution() -> None:
     other_pool = CostBasisPoolKey(
+        tenant_id="tenant-1",
         subject_id="subject-1",
         instrument_id="instrument-1",
         institution_id="broker-2",
