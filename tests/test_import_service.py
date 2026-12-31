@@ -111,13 +111,14 @@ def test_trade_republic_import_service_persists_fixture():
         ).fetchone() == (10,)
         assert connection.execute(
             """
-            SELECT source_kind, source_system, source_filename
+            SELECT source_kind, source_system, source_filename, adapter_version
             FROM source_documents
             """
         ).fetchone() == (
             "BROKER_FILE_CSV",
             "trade_republic",
             FIXTURE.name,
+            "1.0",
         )
 
         event_id = connection.execute(
