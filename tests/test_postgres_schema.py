@@ -37,11 +37,12 @@ def test_initial_schema_executes_in_postgresql():
             "013_validate_original_amount_context.sql",
             "014_add_global_tax_subject_model.sql",
             "015_enforce_tenant_isolation.sql",
+            "016_harden_tenant_account_and_portfolio_integrity.sql",
         ]
         assert second_run == []
         assert connection.execute(
             "SELECT count(*) FROM schema_migrations"
-        ).fetchone() == (15,)
+        ).fetchone() == (16,)
 
         table_names = {
             row[0]
@@ -123,6 +124,24 @@ def test_initial_schema_executes_in_postgresql():
             }
             assert "tenant_id" in columns
 
+        assert connection.execute(
+            """
+            SELECT conname
+            FROM pg_constraint
+            WHERE conrelid = 'financial_accounts'::regclass
+              AND conname = 'financial_accounts_tenant_broker_external_unique'
+            """
+        ).fetchone() == ("financial_accounts_tenant_broker_external_unique",)
+
+        assert connection.execute(
+            """
+            SELECT conname, convalidated
+            FROM pg_constraint
+            WHERE conrelid = 'portfolios'::regclass
+              AND conname = 'portfolios_subject_account_required'
+            """
+        ).fetchone() == ("portfolios_subject_account_required", False)
+
         event_columns = {
             row[0]
             for row in connection.execute(
@@ -135,19 +154,7 @@ def test_initial_schema_executes_in_postgresql():
             )
         }
         assert "event_timestamp" in event_columns
-
-        fx_columns = {
-            row[0]
-            for row in connection.execute(
-                """
-                SELECT column_name
-                FROM information_schema.columns
-                WHERE table_schema = 'public'
-                  AND table_name = 'financial_events'
-                """
-            )
-        }
-        assert {"fx_rate_source", "fx_rate_timestamp"} <= fx_columns
+        assert {"fx_rate_source", "fx_rate_timestamp"} <= event_columns
 
         provenance_columns = {
             row[0]
