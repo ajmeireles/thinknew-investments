@@ -168,7 +168,7 @@ def persist_document(
                     (
                         id, portfolio_id, source_record_id, instrument_id,
                         source_transaction_id, event_type, status,
-                        trade_date, value_date, settlement_date,
+                        trade_date, value_date, settlement_date, event_timestamp,
                         quantity, unit_price, gross_amount, fee_amount,
                         source_withholding_amount, domestic_tax_amount, net_amount,
                         currency, original_amount, original_currency, fx_rate,
@@ -195,6 +195,7 @@ def persist_document(
                     _as_date(event_data.get("trade_date")),
                     _as_date(event_data.get("value_date")),
                     _as_date(event_data.get("settlement_date")),
+                    event_data.get("event_timestamp"),
                     event_data.get("quantity"),
                     event_data.get("unit_price"),
                     event_data.get("gross_amount"),
