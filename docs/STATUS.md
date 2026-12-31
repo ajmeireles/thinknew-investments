@@ -57,8 +57,8 @@ At session end, update this checkpoint with the exact commit, changed files, tes
 
 The documentation follows the canonical-record pattern used by ThinkNew CMS. The current set contains 13 documents with distinct responsibilities; reusable infrastructure knowledge remains in the common repositories.
 
-Last code revision covered by CI: `a92f512f6b69ffbb1aeda40c8ec7fa1b9cf8eb17`.
-Latest CI run: [53050576934](https://github.com/ajmeireles/thinknew-investments/actions/runs/53050576934) — `test` and `postgres-integration` succeeded; unit suite 123 passed and 8 skipped, PostgreSQL integration 10 passed.
+Last code revision covered by CI: `78aeb74f4de28fc94a86359bb6a9649a5b96240b`.
+Latest CI run: [53051070710](https://github.com/ajmeireles/thinknew-investments/actions/runs/53051070710) — `test` and `postgres-integration` succeeded; unit suite 123 passed and 8 skipped, PostgreSQL integration 11 passed.
 
 Neon remains a private development environment. The schema inventory was verified separately: 27 migrations, 19 public tables and 16 tenant RLS tables. Re-read Neon before every database operation.
 
