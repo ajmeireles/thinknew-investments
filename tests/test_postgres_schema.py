@@ -43,11 +43,16 @@ def test_initial_schema_executes_in_postgresql():
             "019_add_source_adapter_version.sql",
             "020_add_transfer_lineage.sql",
             "021_add_calculation_snapshot.sql",
+            "022_add_portfolio_service_periods.sql",
+            "023_add_event_service_period.sql",
+            "024_add_documentary_evidence_links.sql",
+            "025_add_event_corrections.sql",
+            "026_add_income_distribution_details.sql",
         ]
         assert second_run == []
         assert connection.execute(
             "SELECT count(*) FROM schema_migrations"
-        ).fetchone() == (21,)
+        ).fetchone() == (26,)
 
         table_names = {
             row[0]
