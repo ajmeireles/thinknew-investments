@@ -6,8 +6,9 @@ the subset whose semantics are explicit in the Stock Events OpenAPI contract.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from decimal import Decimal
-from typing import Any, Mapping
+from typing import Any
 
 
 SUPPORTED_EVENT_TYPES = {
@@ -62,7 +63,7 @@ def _trade_payload(
     quantity = _positive_amount(event.get("quantity"), "quantity")
     unit_price = _positive_amount(event.get("unit_price"), "unit_price")
     currency = _require(event.get("currency"), "currency")
-    fee = event.get("fee_amount") or Decimal("0")
+    fee = event.get("fee_amount") or Decimal(0)
     if fee < 0:
         raise ValueError("fee_amount must not be negative")
 
@@ -75,7 +76,7 @@ def _trade_payload(
         "priceCurrency": currency,
         "toCash": True,
         "feesAmount": fee,
-        "feesPercent": Decimal("0"),
+        "feesPercent": Decimal(0),
         "feesCurrency": currency,
         "type": "DEFAULT",
         "notes": f"Canonical ledger event {event.get('source_transaction_id') or ''}".strip(),
@@ -100,8 +101,8 @@ def _cash_payload(
         "price": amount,
         "priceCurrency": currency,
         "toCash": True,
-        "feesAmount": Decimal("0"),
-        "feesPercent": Decimal("0"),
+        "feesAmount": Decimal(0),
+        "feesPercent": Decimal(0),
         "type": "DEFAULT",
         "notes": f"Canonical ledger event {event.get('source_transaction_id') or ''}".strip(),
     }
