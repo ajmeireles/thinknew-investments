@@ -17,6 +17,7 @@ from investment_ledger.reconciliation import summarize_events
 def ingest_source(
     connection: Any,
     *,
+    tenant_id: str,
     adapter: SourceAdapter,
     portfolio_id: str,
     source_content: str | bytes,
@@ -35,6 +36,7 @@ def ingest_source(
     )
     result = persist_document(
         connection,
+        tenant_id=tenant_id,
         portfolio_id=portfolio_id,
         source_format=adapter.source_code,
         source_filename=source_filename,
