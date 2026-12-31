@@ -32,11 +32,12 @@ def test_initial_schema_executes_in_postgresql():
             "008_add_fx_rate_provenance.sql",
             "009_validate_fx_context.sql",
             "010_add_tenant_display_preferences.sql",
+            "011_add_event_timestamp.sql",
         ]
         assert second_run == []
         assert connection.execute(
             "SELECT count(*) FROM schema_migrations"
-        ).fetchone() == (10,)
+        ).fetchone() == (11,)
 
         table_names = {
             row[0]
@@ -91,6 +92,19 @@ def test_initial_schema_executes_in_postgresql():
         ).fetchone()
 
         assert quantity_type == ("numeric",)
+
+        event_columns = {
+            row[0]
+            for row in connection.execute(
+                """
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'financial_events'
+                """
+            )
+        }
+        assert "event_timestamp" in event_columns
 
         fx_columns = {
             row[0]
