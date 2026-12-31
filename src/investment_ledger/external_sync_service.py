@@ -96,7 +96,7 @@ def request_external_reversal(
     )
     try:
         result = adapter.request_reversal(request)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - provider boundary normalizes failures
         result = RemoteReversalResult(status="FAILED", error=str(exc))
 
     return _record_adapter_result(
@@ -130,7 +130,7 @@ def refresh_external_reversal(
 
     try:
         result = adapter.get_reversal_status(external_record_id)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - provider boundary normalizes failures
         result = RemoteReversalResult(status="FAILED", error=str(exc))
 
     if result.status == "REQUESTED":
