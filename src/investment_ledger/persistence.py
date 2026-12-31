@@ -8,6 +8,8 @@ from datetime import date
 from typing import Any
 from uuid import uuid4
 
+from investment_ledger.currency import normalize_currency_code
+
 
 def _as_date(value: str | None) -> date | None:
     if value is None or value == "":
@@ -153,7 +155,7 @@ def persist_document(
                             instrument_isin,
                             event_data.get("instrument_name") or instrument_isin,
                             event_data.get("asset_class"),
-                            event_data.get("currency"),
+                            normalize_currency_code(event_data.get("currency")),
                         ),
                     )
                 else:
@@ -199,9 +201,12 @@ def persist_document(
                     event_data.get("source_withholding_amount"),
                     event_data.get("domestic_tax_amount"),
                     event_data.get("net_amount"),
-                    event_data.get("currency"),
+                    normalize_currency_code(event_data.get("currency")),
                     event_data.get("original_amount"),
-                    event_data.get("original_currency"),
+                    normalize_currency_code(
+                        event_data.get("original_currency"),
+                        field="original_currency",
+                    ),
                     event_data.get("fx_rate"),
                     json.dumps(event_data.get("raw_numeric_fields", {})),
                     json.dumps(event_data.get("normalization_warnings", [])),
