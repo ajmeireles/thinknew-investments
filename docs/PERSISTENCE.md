@@ -8,9 +8,12 @@ src/investment_ledger/persistence.py.
 For every source document:
 
 1. calculate a SHA-256 hash from the exact source bytes;
-2. check the hash within the target portfolio;
-3. return the existing document without inserting duplicates when it was already imported;
-4. otherwise insert the source document, source rows, financial events and tax records in one transaction.
+2. acquire a transaction-scoped PostgreSQL advisory lock for the portfolio/hash pair;
+3. check the hash within the target portfolio;
+4. return the existing document without inserting duplicates when it was already imported;
+5. otherwise insert the source document, source rows, financial events and tax records in one transaction.
+
+The advisory lock closes the race where two workers could both observe no row before either worker commits. It is scoped to the transaction and released automatically on commit or rollback.
 
 ## Transaction rollback
 
@@ -55,6 +58,7 @@ Original source rows and original numeric text are preserved. Normalized values 
 ## Current guarantees
 
 - repeated import of the same document is idempotent;
+- concurrent import of the same portfolio/document hash is serialized and remains idempotent;
 - a failed transaction must not leave a partial document;
 - source withholding is stored separately from event net cash;
 - explicit zero withholding remains different from unknown withholding;
@@ -68,6 +72,5 @@ Original source rows and original numeric text are preserved. Normalized values 
 - the function expects an already-open PostgreSQL connection;
 - portfolio, tenant and broker provisioning are outside this module;
 - source-document replacement/versioning is not implemented;
-- concurrent imports of the same new hash need a later concurrency test;
 - no Neon connection or Cloudflare Worker/API deployment is configured yet;
 - no Stock Events provider adapter or remote reversal endpoint has been qualified.
