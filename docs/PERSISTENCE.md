@@ -144,3 +144,6 @@ When an event includes `fx_rate`, the optional `fx_rate_source` and `fx_rate_tim
 
 
 The database also rejects incomplete FX context: an FX rate requires both currencies, and an FX source or timestamp cannot be stored without the rate itself. This protects the ledger from presenting partial exchange evidence as a completed conversion.
+
+
+A taxa de câmbio não é obrigatória para todos os movimentos. Um movimento em moeda já disponível na carteira, ou qualquer operação em que a moeda de origem e a moeda do evento sejam a mesma, pode ser registado sem `fx_rate`. A ausência de taxa significa “não houve conversão registada”, não “dados em falta”.
