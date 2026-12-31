@@ -31,7 +31,10 @@ def test_document_persistence_is_transactional_and_idempotent():
     with psycopg.connect(database_url, autocommit=True) as connection:
         connection.execute("DROP SCHEMA public CASCADE")
         connection.execute("CREATE SCHEMA public")
-        assert apply_migrations(connection, MIGRATIONS_DIR) == ["001_initial_ledger.sql"]
+        assert apply_migrations(connection, MIGRATIONS_DIR) == [
+            "001_initial_ledger.sql",
+            "002_allow_event_dependent_quantities.sql",
+        ]
 
         tenant_id = connection.execute(
             """
