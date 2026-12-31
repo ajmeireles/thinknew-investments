@@ -35,17 +35,17 @@ def test_fifo_consumes_oldest_lots_first_and_supports_partial_lots() -> None:
 
     result = FifoCostBasis().allocate(
         lots,
-        quantity=Decimal("6"),
+        quantity=Decimal(6),
         currency="EUR",
     )
 
     assert result.method == "FIFO"
     assert [(a.lot_id, a.quantity, a.cost_basis) for a in result.allocations] == [
-        ("lot-old", Decimal("5"), Decimal("50.00")),
-        ("lot-new", Decimal("1"), Decimal("12.00")),
+        ("lot-old", Decimal(5), Decimal("50.00")),
+        ("lot-new", Decimal(1), Decimal("12.00")),
     ]
     assert [(lot.lot_id, lot.quantity) for lot in result.remaining_lots] == [
-        ("lot-new", Decimal("2"))
+        ("lot-new", Decimal(2))
     ]
 
 
@@ -53,7 +53,7 @@ def test_fifo_rejects_insufficient_inventory() -> None:
     with pytest.raises(ValueError, match="insufficient inventory"):
         FifoCostBasis().allocate(
             (_lot("lot-1", date(2026, 1, 1), "1", "10", 1),),
-            quantity=Decimal("2"),
+            quantity=Decimal(2),
             currency="EUR",
         )
 
