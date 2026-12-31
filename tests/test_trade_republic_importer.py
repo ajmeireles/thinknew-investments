@@ -1,7 +1,13 @@
 from decimal import Decimal
 from pathlib import Path
 
-from investment_ledger.importers.trade_republic import normalize_row, parse_csv
+import pytest
+
+from investment_ledger.importers.trade_republic import (
+    _assert_numeric_fidelity,
+    normalize_row,
+    parse_csv,
+)
 
 
 FIXTURE = Path(__file__).parent / "fixtures" / "trade_republic_minimal.csv"
@@ -158,3 +164,12 @@ def test_naive_event_timestamp_is_not_silently_interpreted() -> None:
         assert "timezone" in str(exc)
     else:
         raise AssertionError("naive timestamp was accepted")
+
+
+def test_numeric_fidelity_rejects_unexpected_normalization_change() -> None:
+    with pytest.raises(ValueError, match="normalization mismatch"):
+        _assert_numeric_fidelity(
+            {"amount": "-10.00"},
+            {"net_amount": Decimal("-10.01")},
+            "BUY",
+        )
