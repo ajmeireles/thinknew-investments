@@ -3,15 +3,27 @@
 ## Flow
 
 ~~~text
-Original file/API -> fingerprint -> source parser -> staging validation
--> canonical events -> reconciliation -> calculations -> optional external sync
+Broker/bank API, original file, or manual entry
+-> source adapter
+-> fingerprint and evidence
+-> staging validation
+-> canonical events
+-> reconciliation
+-> calculations
+-> optional external sync
 ~~~
 
-## Broker adapters
+Every source enters through an adapter. The canonical core receives the same
+source-independent event shape regardless of whether the source is a broker,
+bank, file, API or manual entry.
 
-Each broker has a versioned adapter containing:
+## Source adapters
 
-- column mapping;
+Each source adapter has a stable source code and source kind. It owns only the
+source-specific concerns:
+
+- authentication and API transport, when applicable;
+- column or response mapping;
 - sign conventions;
 - date and timezone rules;
 - currency and FX rules;
@@ -20,9 +32,28 @@ Each broker has a versioned adapter containing:
 - special technical movements;
 - known limitations and fixtures.
 
-## Trade Republic first adapter
+The adapter must not redefine the canonical financial model or become the
+authoritative tax record.
 
-The first adapter must cover:
+## Manual entry
+
+Manual entries use the same boundary as automated sources. Each manual entry
+requires an explicit identifier, event type, date and currency. Decimal values
+must be supplied as exact decimal text or Decimal values; binary floats are
+rejected.
+
+Manual entries preserve:
+
+- the entered values;
+- the operator-provided identifier;
+- notes and raw fields;
+- source kind MANUAL_ENTRY;
+- the same audit, reconciliation and reversal rules as imported data.
+
+## Trade Republic adapter
+
+Trade Republic is the first concrete source adapter. Its current CSV adapter
+covers:
 
 - BUY and SELL;
 - CUSTOMER_INBOUND and outbound transfers;
@@ -32,6 +63,9 @@ The first adapter must cover:
 - original currency and FX rate;
 - DELIVERY/MIGRATION as technical movements;
 - duplicate and reconciliation checks.
+
+Future Trade Republic API support will be another transport implementation
+behind the same source boundary; it must not change the canonical core.
 
 ## Safety gates
 
