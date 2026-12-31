@@ -9,6 +9,7 @@ from typing import Any
 from uuid import uuid4
 
 from investment_ledger.currency import validate_event_currency_context
+from investment_ledger.database import set_tenant_context
 
 
 def _as_date(value: str | None) -> date | None:
@@ -28,6 +29,7 @@ def _document_hash(content: str | bytes) -> str:
 def persist_document(
     connection: Any,
     *,
+    tenant_id: str,
     portfolio_id: str,
     source_format: str,
     source_filename: str | None,
@@ -55,6 +57,18 @@ def persist_document(
     content_sha256 = _document_hash(source_content)
 
     with connection.transaction():
+        set_tenant_context(connection, tenant_id)
+        portfolio = connection.execute(
+            """
+            SELECT tenant_id
+            FROM portfolios
+            WHERE id = %s
+            """,
+            (portfolio_id,),
+        ).fetchone()
+        if portfolio is None:
+            raise ValueError("portfolio does not belong to the requested tenant")
+
         connection.execute(
             """
             SELECT pg_advisory_xact_lock(
