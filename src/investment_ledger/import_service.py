@@ -1,13 +1,11 @@
-"""End-to-end import services for supported broker formats."""
+"""End-to-end ingestion services for supported source adapters."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from investment_ledger.importers.trade_republic import parse_csv
-from investment_ledger.ledger_records import build_ledger_records
-from investment_ledger.persistence import persist_document
-from investment_ledger.reconciliation import summarize_events
+from investment_ledger.ingestion.service import ingest_source
+from investment_ledger.ingestion.trade_republic import TradeRepublicAdapter
 
 
 def import_trade_republic(
@@ -23,22 +21,11 @@ def import_trade_republic(
         if isinstance(source_content, bytes)
         else source_content
     )
-    events = parse_csv(content)
-    records = build_ledger_records(
-        events,
-        portfolio_id=portfolio_id,
-        source_document_id="pending-document",
-    )
-    result = persist_document(
+    return ingest_source(
         connection,
+        adapter=TradeRepublicAdapter(),
         portfolio_id=portfolio_id,
-        source_format="trade_republic_csv",
-        source_filename=source_filename,
         source_content=source_content,
-        records=records,
+        source_value=content,
+        source_filename=source_filename,
     )
-    return {
-        **result,
-        "normalized_event_count": len(events),
-        "reconciliation": summarize_events(events),
-    }
