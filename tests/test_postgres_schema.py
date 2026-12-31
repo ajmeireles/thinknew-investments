@@ -28,11 +28,12 @@ def test_initial_schema_executes_in_postgresql():
             "004_add_external_reversal_state.sql",
             "005_add_reversal_request_origin.sql",
             "006_add_source_provenance.sql",
+            "007_add_temporal_provenance.sql",
         ]
         assert second_run == []
         assert connection.execute(
             "SELECT count(*) FROM schema_migrations"
-        ).fetchone() == (6,)
+        ).fetchone() == (7,)
 
         table_names = {
             row[0]
@@ -86,4 +87,7 @@ def test_initial_schema_executes_in_postgresql():
             "entered_by",
             "entry_reason",
             "source_reference",
+            "source_locale",
+            "source_timezone",
+            "source_calendar",
         } <= provenance_columns
