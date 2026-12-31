@@ -24,11 +24,12 @@ def test_initial_schema_executes_in_postgresql():
         assert first_run == [
             "001_initial_ledger.sql",
             "002_allow_event_dependent_quantities.sql",
+            "003_add_document_reversal.sql",
         ]
         assert second_run == []
         assert connection.execute(
             "SELECT count(*) FROM schema_migrations"
-        ).fetchone() == (2,)
+        ).fetchone() == (3,)
 
         table_names = {
             row[0]
