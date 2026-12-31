@@ -63,7 +63,7 @@ def test_tax_profile_is_persisted_after_validation() -> None:
     result = persist_tax_profile(connection, profile)
 
     assert result == profile
-    assert connection.statements[0][1][2:6] == (
+    assert connection.statements[0][1][3:7] ==
         "PT",
         "IRS",
         2026,
@@ -83,7 +83,7 @@ def test_calculation_run_snapshots_policy_context() -> None:
     )
 
     assert isinstance(run_id, UUID)
-    assert connection.statements[0][1][3:7] == (
+    assert connection.statements[0][1][4:8] == (
         "PT-IRS-SECURITIES-2026",
         "2026.1",
         "FIFO",
