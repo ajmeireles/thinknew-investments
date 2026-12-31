@@ -30,6 +30,11 @@ def test_document_persistence_is_transactional_and_idempotent():
         source_document_id="document-placeholder",
     )
 
+    records[4]["financial_event"]["transfer_lineage_id"] = "migration-001"
+    records[4]["financial_event"]["transfer_role"] = "TRANSFER_OUT"
+    records[5]["financial_event"]["transfer_lineage_id"] = "migration-001"
+    records[5]["financial_event"]["transfer_role"] = "TRANSFER_IN"
+
     with psycopg.connect(database_url, autocommit=True) as connection:
         connection.execute("DROP SCHEMA public CASCADE")
         connection.execute("CREATE SCHEMA public")
@@ -269,6 +274,19 @@ def test_document_persistence_is_transactional_and_idempotent():
         assert first["event_count"] == 10
         assert second["inserted"] is False
         assert second["source_document_id"] == first["source_document_id"]
+        assert connection.execute(
+            """
+            SELECT source_transaction_id, transfer_lineage_id, transfer_role
+            FROM financial_events
+            WHERE source_transaction_id IN (%s, %s)
+            ORDER BY source_transaction_id
+            """,
+            ("migration-001-in", "migration-001-out"),
+        ).fetchall() == [
+            ("migration-001-in", "migration-001", "TRANSFER_IN"),
+            ("migration-001-out", "migration-001", "TRANSFER_OUT"),
+        ]
+
         assert connection.execute(
             """
             SELECT source_kind, source_system, source_reference,
