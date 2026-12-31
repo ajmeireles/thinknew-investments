@@ -53,3 +53,12 @@ The development-fixture dividend correction boundary is 2026-10-23 inclusive. It
 Before 2026-10-23, the approved development correction for foreign ETF dividends with no source withholding records gross equal to received net, source withholding EUR 0.00 and `CONFIRMED_ZERO`. The two Sonae rows with explicit source withholding remain unchanged. From 2026-10-23, the approved manual basis preserves net, calculates gross as net divided by 0.72, calculates withholding as gross minus net, rounds monetary values to cents, and preserves original currency and FX. The documentary-confirmed 2026-10-23 line is distinct from later `MANUAL_CALCULATION` records.
 
 Every dividend correction retains entitlement quantity, per-unit distribution, distribution currency, gross original amount, payment date and available ex/record date. Entitlement quantity is separate from holdings quantity and never changes FIFO lots. A future correction screen must show original and proposed values, require a reason and evidence reference, display calculation status and prevent a rule from crossing the boundary silently.
+
+
+## Current implementation status
+
+The correction table and development records exist, but the reusable correction
+service/API is not implemented yet. The workflow above is the target contract for
+the future frontend. Until that service exists, corrections must be treated as
+explicit development operations with preserved evidence, not as a capability of
+the generic import command.
