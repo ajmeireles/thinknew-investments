@@ -11,7 +11,7 @@ from investment_ledger.ingestion.contracts import (
 )
 from investment_ledger.ledger_records import build_ledger_records
 from investment_ledger.persistence import persist_document
-from investment_ledger.reconciliation import summarize_events
+from investment_ledger.reconciliation import reconcile_events, summarize_events
 
 
 def ingest_source(
@@ -57,4 +57,5 @@ def ingest_source(
         "source_kind": adapter.source_kind,
         "normalized_event_count": len(events),
         "reconciliation": summarize_events(events),
+        "movement_reconciliation": reconcile_events(events),
     }
