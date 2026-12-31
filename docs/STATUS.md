@@ -1,0 +1,52 @@
+# Current checkpoint
+
+Date: 2026-12-31  
+Repository: ajmeireles/thinknew-investments  
+Active Draft PR: [#16](https://github.com/ajmeireles/thinknew-investments/pull/16)  
+Development branch: feat/fifo-normalized-event-bridge  
+Base branch: feat/trade-republic-csv-shape-validation
+
+## Current scope
+
+The active increment connects normalized events to the provider-neutral FIFO boundary and preserves:
+
+- custody-transfer lineage;
+- documentary evidence;
+- auditable manual corrections;
+- dividend entitlement quantities and per-unit distributions;
+- source and normalized financial facts.
+
+Trade Republic is an input adapter only. The canonical core is not adapted to its file format.
+
+## Persistent development data
+
+Neon development project: thinknew-investments-dev. The current schema and data state must be re-read from Neon before any database operation. Versioned migrations in db/migrations/ remain the schema source of truth.
+
+Real financial documents and personal data are not committed to this public repository.
+
+## Completed in the current documented increment
+
+- Agent-independent continuity principle recorded in docs/CONTINUATION.md.
+- Factual-data and analytical independence recorded in docs/DATA_INDEPENDENCE.md.
+- Common engineering workflow aligned with the ThinkNew CMS methodology through AGENTS.md, CONTRIBUTING.md, DECISIONS.md and VALIDATION.md.
+
+## Evidence to recover
+
+Before continuing, inspect:
+
+- the active PR HEAD and changed files;
+- the latest CI runs and actual test results;
+- the latest migration files and Neon migration state;
+- relevant domain documents, especially DATA_MODEL.md, ARCHITECTURE.md, IMPORT_PIPELINE.md, NUMERIC_PRECISION.md and DATA_INDEPENDENCE.md.
+
+## Pending decisions
+
+Analytical metrics, tax interpretations, reporting policies and future viewer behavior remain decision points. They must not be inferred or encoded merely because the database can support them.
+
+## Next permitted action
+
+Read the current repository and Neon state, identify one small justified increment, and present any unresolved business or domain choices to the Product Owner before implementation.
+
+## Handoff procedure
+
+At session end, update this checkpoint with the exact commit, changed files, tests and CI evidence, Neon state when applicable, limitations, pending decisions and next permitted task. Never claim a test or deployment that was not actually executed.
