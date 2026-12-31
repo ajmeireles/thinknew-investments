@@ -183,12 +183,13 @@ def test_duplicate_transaction_id_is_rejected() -> None:
         parse_csv(duplicate_content)
 
 
-def test_missing_transaction_id_is_rejected() -> None:
+def test_missing_transaction_id_is_preserved() -> None:
     lines = FIXTURE.read_text().splitlines()
     fields = lines[0].split(",")
     values = lines[1].split(",")
     values[fields.index("transaction_id")] = ""
-    invalid_content = "\n".join([lines[0], ",".join(values)]) + "\n"
+    source_content = "\n".join([lines[0], ",".join(values)]) + "\n"
 
-    with pytest.raises(ValueError, match="Missing transaction_id"):
-        parse_csv(invalid_content)
+    events = parse_csv(source_content)
+
+    assert events[0]["source_transaction_id"] == ""
