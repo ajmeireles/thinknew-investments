@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -74,7 +75,6 @@ def validate_portfolio_remediations(
             if not _required(value):
                 issues.append(issue)
 
-        row = None
         if not issues:
             row = connection.execute(
                 _REMEDIATION_SQL,
