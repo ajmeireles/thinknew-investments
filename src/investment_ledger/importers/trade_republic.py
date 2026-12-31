@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 
@@ -24,13 +25,16 @@ EVENT_MAP = {
 REQUIRED_COLUMNS = {"date", "type", "amount", "currency", "transaction_id"}
 
 
-def _decimal(value: str | None) -> float | None:
+def _decimal(value: str | None) -> Decimal | None:
     if value is None or value.strip() == "":
         return None
-    return float(value)
+    try:
+        return Decimal(value)
+    except InvalidOperation as exc:
+        raise ValueError(f"Invalid decimal value: {value!r}") from exc
 
 
-def _withholding(value: str | None) -> float | None:
+def _withholding(value: str | None) -> Decimal | None:
     amount = _decimal(value)
     if amount is None:
         return None
