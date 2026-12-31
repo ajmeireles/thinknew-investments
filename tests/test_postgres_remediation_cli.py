@@ -44,7 +44,7 @@ def isolated_database():
     temporary_name = "thinknew_remediation_" + uuid4().hex[:16]
     temporary_info = dict(source_info)
     temporary_info["dbname"] = temporary_name
-    temporary_url = make_conninfo(**temporary_info)
+    temporary_url = make_conninfo("postgresql://", **temporary_info)
 
     with psycopg.connect(source_url, autocommit=True) as admin:
         admin.execute(
@@ -117,7 +117,7 @@ def _role_url(database_url: str, role: str) -> str:
     role_info = conninfo_to_dict(database_url)
     role_info["user"] = role
     role_info["password"] = "test-password"
-    return make_conninfo(**role_info)
+    return make_conninfo("postgresql://", **role_info)
 
 
 def _run_cli(database_url: str, payload: list[dict]):
