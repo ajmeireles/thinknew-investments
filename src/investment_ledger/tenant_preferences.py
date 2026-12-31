@@ -21,7 +21,7 @@ class TenantDisplayPreferences:
     display_currency: str | None = None
     calendar: str = "gregorian"
 
-    def normalized(self) -> "TenantDisplayPreferences":
+    def normalized(self) -> TenantDisplayPreferences:
         locale = self.locale.strip().replace("_", "-")
         if not _LOCALE.fullmatch(locale):
             raise ValueError(f"invalid locale: {self.locale!r}")
