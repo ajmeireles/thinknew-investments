@@ -40,11 +40,12 @@ def test_initial_schema_executes_in_postgresql():
             "016_harden_tenant_account_and_portfolio_integrity.sql",
             "017_enable_tenant_rls.sql",
             "018_add_event_subtype.sql",
+            "019_add_source_adapter_version.sql",
         ]
         assert second_run == []
         assert connection.execute(
             "SELECT count(*) FROM schema_migrations"
-        ).fetchone() == (18,)
+        ).fetchone() == (19,)
 
         table_names = {
             row[0]
