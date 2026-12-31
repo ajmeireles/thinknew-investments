@@ -9,7 +9,7 @@ from investment_ledger.ledger_records import build_ledger_records
 from investment_ledger.migrations import apply_migrations
 from investment_ledger.persistence import persist_document
 from investment_ledger.reversal import reverse_document
-from tests.postgres_test_helpers import reset_public_schema
+from postgres_test_helpers import reset_public_schema
 
 
 psycopg = pytest.importorskip("psycopg")
