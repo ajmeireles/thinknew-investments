@@ -96,6 +96,6 @@ def test_manual_entry_requires_complete_fx_context() -> None:
                 "date": "2026-12-10",
                 "currency": "EUR",
                 "original_currency": "USD",
-                "fx_rate": "0.9",
+                "fx_rate": "0,9",
             }
         )
