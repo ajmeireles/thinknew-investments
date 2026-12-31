@@ -27,7 +27,7 @@ class TaxProfile:
     """A tenant's fiscal context for a bounded period."""
 
     profile_id: UUID
-    tenant_id: UUID
+    subject_id: UUID
     jurisdiction_country: str
     regime: str
     tax_year: int
@@ -51,7 +51,7 @@ class TaxProfile:
 
         return TaxProfile(
             profile_id=self.profile_id,
-            tenant_id=self.tenant_id,
+            subject_id=self.subject_id,
             jurisdiction_country=country,
             regime=self.regime.strip().upper(),
             tax_year=self.tax_year,
