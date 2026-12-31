@@ -132,6 +132,87 @@ def test_document_persistence_is_transactional_and_idempotent():
         ).fetchone()[0]
         assert second_account_id is not None
 
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            connection.execute(
+                """
+                INSERT INTO financial_accounts
+                    (
+                        tenant_id, subject_id, broker_id, account_type,
+                        account_jurisdiction, external_account_id
+                    )
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    tenant_id,
+                    subject_id,
+                    broker_id,
+                    "TAXABLE_BROKERAGE",
+                    "PT",
+                    "account-001",
+                ),
+            )
+
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                """
+                INSERT INTO portfolios
+                    (
+                        tenant_id, broker_id, external_account_id,
+                        display_name, base_currency, financial_account_id
+                    )
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    tenant_id,
+                    broker_id,
+                    "incomplete-subject",
+                    "Incomplete subject",
+                    "EUR",
+                    financial_account_id,
+                ),
+            )
+
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                """
+                INSERT INTO portfolios
+                    (
+                        tenant_id, broker_id, external_account_id,
+                        display_name, base_currency, subject_id
+                    )
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    tenant_id,
+                    broker_id,
+                    "incomplete-account",
+                    "Incomplete account",
+                    "EUR",
+                    subject_id,
+                ),
+            )
+
+        with pytest.raises(psycopg.errors.ForeignKeyViolation):
+            connection.execute(
+                """
+                INSERT INTO portfolios
+                    (
+                        tenant_id, broker_id, external_account_id, display_name,
+                        base_currency, subject_id, financial_account_id
+                    )
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    tenant_id,
+                    broker_id,
+                    "cross-tenant-ownership",
+                    "Cross tenant ownership",
+                    "EUR",
+                    second_subject_id,
+                    second_account_id,
+                ),
+            )
+
         portfolio_id = connection.execute(
             """
             INSERT INTO portfolios
