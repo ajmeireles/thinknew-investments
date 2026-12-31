@@ -5,13 +5,14 @@ import pytest
 
 from investment_ledger.importers.trade_republic import parse_csv
 from investment_ledger.ledger_records import build_ledger_records
+from investment_ledger.migrations import apply_migrations
 from investment_ledger.persistence import persist_document
 
 
 psycopg = pytest.importorskip("psycopg")
 
 FIXTURE = Path(__file__).parent / "fixtures" / "trade_republic_minimal.csv"
-MIGRATION = Path(__file__).parents[1] / "db" / "migrations" / "001_initial_ledger.sql"
+MIGRATIONS_DIR = Path(__file__).parents[1] / "db" / "migrations"
 
 
 def test_document_persistence_is_transactional_and_idempotent():
@@ -30,7 +31,7 @@ def test_document_persistence_is_transactional_and_idempotent():
     with psycopg.connect(database_url, autocommit=True) as connection:
         connection.execute("DROP SCHEMA public CASCADE")
         connection.execute("CREATE SCHEMA public")
-        connection.execute(MIGRATION.read_text())
+        assert apply_migrations(connection, MIGRATIONS_DIR) == ["001_initial_ledger.sql"]
 
         tenant_id = connection.execute(
             """
