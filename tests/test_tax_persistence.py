@@ -63,7 +63,7 @@ def test_tax_profile_is_persisted_after_validation() -> None:
     result = persist_tax_profile(connection, profile)
 
     assert result == profile
-    assert connection.statements[0][1][3:7] ==
+    assert connection.statements[0][1][3:7] == (
         "PT",
         "IRS",
         2026,
