@@ -57,7 +57,7 @@ This document records the read-only reconciliation of the development PR chain a
 
 1. PostgreSQL integration tests now reset their own schema through a guarded helper. Destructive setup requires the exact `investments_test` database and `ALLOW_DESTRUCTIVE_TEST_DB=1`; the prior schema-order dependency is resolved for the current test set.
 2. `build_calculation_run_snapshot()` previously accumulated `remaining_lots` from each allocation result. This was corrected in the consolidation workbench: `operation_states` now preserves per-sale states and `remaining_lots` is the final state. The multi-sale regression is covered by CI.
-3. Generic persistence does not yet replay service-period links, correction records or income-distribution details from a generic imported document.
+3. Generic persistence does not yet replay service-period links, correction records or income-distribution details from a generic imported document. This remains an explicit boundary; no implicit field mapping should be invented during consolidation.
 4. The current branch contains unrelated historical concerns in one Draft PR. No new feature should be added until the consolidation boundary is decided.
 
 ## Neon development state verified read-only
