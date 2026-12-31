@@ -5,6 +5,7 @@ from uuid import UUID
 import pytest
 
 from investment_ledger.migrations import apply_migrations
+from postgres_test_helpers import reset_public_schema
 from investment_ledger.database import set_read_only_transaction
 from investment_ledger.portfolio_remediation import (
     PortfolioRemediation,
@@ -23,8 +24,7 @@ def test_remediation_read_only_transaction_rejects_writes():
         pytest.skip("TEST_DATABASE_URL is not configured")
 
     with psycopg.connect(database_url, autocommit=True) as setup:
-        setup.execute("DROP SCHEMA public CASCADE")
-        setup.execute("CREATE SCHEMA public")
+        reset_public_schema(setup, database_url)
         apply_migrations(setup, MIGRATIONS_DIR)
 
         tenant_id = setup.execute(
