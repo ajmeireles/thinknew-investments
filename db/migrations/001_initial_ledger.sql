@@ -15,7 +15,8 @@ CREATE TABLE brokers (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     provider_code TEXT NOT NULL UNIQUE,
     display_name TEXT NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (provider_code)
 );
 
 CREATE TABLE portfolios (
@@ -86,7 +87,8 @@ CREATE TABLE financial_events (
     raw_numeric_fields JSONB NOT NULL DEFAULT '{}'::jsonb,
     normalization_warnings JSONB NOT NULL DEFAULT '[]'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CHECK (quantity IS NULL OR quantity >= 0),
+    -- Quantity sign is event-dependent: buys/deposits may be positive,
+    -- sells/migrations may be negative.
     CHECK (unit_price IS NULL OR unit_price >= 0),
     CHECK (fx_rate IS NULL OR fx_rate > 0)
 );
@@ -120,6 +122,6 @@ CREATE TABLE external_sync_records (
     external_record_id TEXT,
     sync_status TEXT NOT NULL DEFAULT 'PENDING',
     last_error TEXT,
-    synced_at TIMESTAMPTZ,
+    synced_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (provider, external_record_id)
 );
