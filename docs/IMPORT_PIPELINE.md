@@ -83,3 +83,6 @@ If a source export contains an FX rate or an explicit FX date/timestamp, the ada
 must map it to `fx_rate` and `fx_rate_timestamp` and retain the original text in the
 raw source record. If the source does not provide either value, the fields remain
 `NULL`; the importer must not infer a rate or use the event date as an FX date.
+
+
+Currency codes are normalized and validated by the source adapter before records reach the provider-independent core. The raw source row remains unchanged, so normalization never removes the evidence needed for reconciliation.
