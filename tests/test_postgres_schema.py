@@ -178,3 +178,82 @@ def test_initial_schema_executes_in_postgresql():
             "source_timezone",
             "source_calendar",
         } <= provenance_columns
+
+
+def test_rls_isolates_tenants_for_non_owner_role():
+    database_url = os.getenv("TEST_DATABASE_URL")
+    if not database_url:
+        pytest.skip("TEST_DATABASE_URL is not configured")
+
+    role_name = "tenant_rls_test_user"
+    with psycopg.connect(database_url, autocommit=True) as connection:
+        connection.execute(
+            "DO $$ BEGIN CREATE ROLE tenant_rls_test_user NOLOGIN; "
+            "EXCEPTION WHEN duplicate_object THEN NULL; END $$"
+        )
+        tenant_one = connection.execute(
+            "INSERT INTO tenants (name) VALUES (%s) RETURNING id",
+            ("RLS tenant one",),
+        ).fetchone()[0]
+        tenant_two = connection.execute(
+            "INSERT INTO tenants (name) VALUES (%s) RETURNING id",
+            ("RLS tenant two",),
+        ).fetchone()[0]
+        broker_id = connection.execute(
+            """
+            INSERT INTO brokers (provider_code, display_name)
+            VALUES (%s, %s)
+            RETURNING id
+            """,
+            ("RLS_TEST", "RLS test broker"),
+        ).fetchone()[0]
+        connection.execute(
+            """
+            INSERT INTO portfolios
+                (tenant_id, broker_id, external_account_id, display_name, base_currency)
+            VALUES (%s, %s, %s, %s, %s), (%s, %s, %s, %s, %s)
+            """,
+            (
+                tenant_one, broker_id, "rls-one", "RLS one", "EUR",
+                tenant_two, broker_id, "rls-two", "RLS two", "EUR",
+            ),
+        )
+        connection.execute(
+            "GRANT USAGE ON SCHEMA public, app TO tenant_rls_test_user"
+        )
+        connection.execute(
+            "GRANT SELECT ON tenants, portfolios TO tenant_rls_test_user"
+        )
+        connection.execute("SET ROLE tenant_rls_test_user")
+
+        connection.execute(
+            "SELECT set_config('app.tenant_id', %s, false)",
+            (str(tenant_one),),
+        )
+        assert connection.execute(
+            "SELECT count(*) FROM portfolios"
+        ).fetchone() == (1,)
+        assert connection.execute(
+            "SELECT tenant_id FROM portfolios"
+        ).fetchone() == (tenant_one,)
+
+        connection.execute(
+            "SELECT set_config('app.tenant_id', %s, false)",
+            (str(tenant_two),),
+        )
+        assert connection.execute(
+            "SELECT count(*) FROM portfolios"
+        ).fetchone() == (1,)
+        assert connection.execute(
+            "SELECT tenant_id FROM portfolios"
+        ).fetchone() == (tenant_two,)
+
+        connection.execute(
+            "SELECT set_config('app.tenant_id', '', false)"
+        )
+        assert connection.execute(
+            "SELECT count(*) FROM portfolios"
+        ).fetchone() == (0,)
+
+        connection.execute("RESET ROLE")
+        connection.execute("DROP ROLE tenant_rls_test_user")
