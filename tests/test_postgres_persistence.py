@@ -9,6 +9,7 @@ from investment_ledger.ledger_records import build_ledger_records
 from investment_ledger.migrations import apply_migrations
 from investment_ledger.persistence import persist_document
 from investment_ledger.reversal import reverse_document
+from tests.postgres_test_helpers import reset_public_schema
 
 
 psycopg = pytest.importorskip("psycopg")
@@ -36,8 +37,7 @@ def test_document_persistence_is_transactional_and_idempotent():
     records[5]["financial_event"]["transfer_role"] = "TRANSFER_IN"
 
     with psycopg.connect(database_url, autocommit=True) as connection:
-        connection.execute("DROP SCHEMA public CASCADE")
-        connection.execute("CREATE SCHEMA public")
+        reset_public_schema(connection, database_url)
         expected_migrations = sorted(
             migration.name for migration in MIGRATIONS_DIR.glob("*.sql")
         )
