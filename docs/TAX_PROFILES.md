@@ -56,3 +56,12 @@ is introduced incrementally.
 Account type is independent from the instrument held in the account. This allows a
 PPR, ISA, IRA, SIPP or ordinary taxable account to apply its own policy to otherwise
 similar underlying investments.
+
+
+## Tenant isolation
+
+`tenant_id` is an explicit isolation key on the fiscal model. Subject, residency, profile,
+financial-account and calculation-run relationships use tenant-aware foreign keys;
+portfolios can link to subjects/accounts only within the same tenant. A tenant is a
+technical isolation boundary, while a `TaxSubject` is the individual or entity whose
+fiscal obligations are calculated.
