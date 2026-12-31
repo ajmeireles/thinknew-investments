@@ -22,8 +22,18 @@ portfolio_service_periods records:
 - the evidence document, when available;
 - whether the context is confirmed, unconfirmed or superseded.
 
-source_documents.portfolio_service_period_id links an imported document to the
-service period used for its provider context.
+financial_events.portfolio_service_period_id assigns the period to each normalized
+event. This event-level link is required for a source document containing movements
+from more than one period. source_documents.portfolio_service_period_id remains
+available for documents that are homogeneous and belong entirely to one period.
+
+For the Trade Republic fixture, the migration date is a boundary:
+
+- events dated before 2026-09-17 belong to the German service period;
+- events dated on or after 2026-09-17 belong to the Portuguese service period.
+
+The technical migration pairs on the boundary remain technical movements and are not
+treated as disposals.
 
 ## Fiscal boundary
 
