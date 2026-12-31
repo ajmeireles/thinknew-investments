@@ -2,7 +2,6 @@ import json
 import os
 import subprocess
 import sys
-import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -116,11 +115,9 @@ def isolated_database():
                 isolated.roles,
             )
             if errors:
-                warnings.warn(
-                    "PostgreSQL remediation test cleanup had errors: "
-                    + "; ".join(errors),
-                    RuntimeWarning,
-                    stacklevel=2,
+                pytest.fail(
+                    "PostgreSQL remediation test cleanup failed: "
+                    + "; ".join(errors)
                 )
 
 
