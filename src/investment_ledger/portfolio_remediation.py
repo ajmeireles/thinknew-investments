@@ -5,16 +5,29 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
+from uuid import UUID
+
+
+_REQUIRED_FIELDS = frozenset(
+    {
+        "portfolio_id",
+        "tenant_id",
+        "subject_id",
+        "financial_account_id",
+        "evidence",
+        "reason",
+    }
+)
 
 
 @dataclass(frozen=True)
 class PortfolioRemediation:
     """An explicit, human-reviewed target for one legacy portfolio."""
 
-    portfolio_id: Any
-    tenant_id: Any
-    subject_id: Any
-    financial_account_id: Any
+    portfolio_id: UUID
+    tenant_id: UUID
+    subject_id: UUID
+    financial_account_id: UUID
     evidence: str
     reason: str
 
@@ -44,8 +57,51 @@ WHERE p.id = %(portfolio_id)s
 """
 
 
-def _required(value: Any) -> bool:
-    return value is not None and str(value).strip() != ""
+def _parse_uuid(value: Any, field: str) -> UUID:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{field} must be a non-empty UUID string")
+    try:
+        return UUID(value)
+    except ValueError as exc:
+        raise ValueError(f"{field} must be a valid UUID") from exc
+
+
+def parse_remediation_payload(payload: Any) -> list[PortfolioRemediation]:
+    """Parse and strictly validate the private JSON payload before DB access."""
+    if not isinstance(payload, list) or not payload:
+        raise ValueError("remediation file must contain a non-empty JSON array")
+
+    remediations: list[PortfolioRemediation] = []
+    for index, item in enumerate(payload):
+        if not isinstance(item, dict):
+            raise TypeError(f"remediation item {index} must be a JSON object")
+        keys = set(item)
+        if keys != _REQUIRED_FIELDS:
+            raise ValueError(
+                f"remediation item {index} must contain exactly: "
+                + ", ".join(sorted(_REQUIRED_FIELDS))
+            )
+
+        evidence = item["evidence"]
+        reason = item["reason"]
+        if not isinstance(evidence, str) or not evidence.strip():
+            raise ValueError(f"remediation item {index} evidence must be non-empty text")
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValueError(f"remediation item {index} reason must be non-empty text")
+
+        remediations.append(
+            PortfolioRemediation(
+                portfolio_id=_parse_uuid(item["portfolio_id"], "portfolio_id"),
+                tenant_id=_parse_uuid(item["tenant_id"], "tenant_id"),
+                subject_id=_parse_uuid(item["subject_id"], "subject_id"),
+                financial_account_id=_parse_uuid(
+                    item["financial_account_id"], "financial_account_id"
+                ),
+                evidence=evidence,
+                reason=reason,
+            )
+        )
+    return remediations
 
 
 def validate_portfolio_remediations(
@@ -54,25 +110,30 @@ def validate_portfolio_remediations(
 ) -> list[RemediationValidation]:
     """Validate explicit mappings using read-only queries only."""
     results: list[RemediationValidation] = []
-    seen: set[str] = set()
+    seen: set[UUID] = set()
 
     for remediation in remediations:
         issues: list[str] = []
-        portfolio_key = str(remediation.portfolio_id)
+        portfolio_key = remediation.portfolio_id
 
         if portfolio_key in seen:
             issues.append("DUPLICATE_PORTFOLIO_MAPPING")
         seen.add(portfolio_key)
 
         for value, issue in (
-            (remediation.portfolio_id, "MISSING_PORTFOLIO_ID"),
-            (remediation.tenant_id, "MISSING_TENANT_ID"),
-            (remediation.subject_id, "MISSING_SUBJECT_ID"),
-            (remediation.financial_account_id, "MISSING_FINANCIAL_ACCOUNT_ID"),
+            (remediation.portfolio_id, "INVALID_PORTFOLIO_ID"),
+            (remediation.tenant_id, "INVALID_TENANT_ID"),
+            (remediation.subject_id, "INVALID_SUBJECT_ID"),
+            (remediation.financial_account_id, "INVALID_FINANCIAL_ACCOUNT_ID"),
+        ):
+            if not isinstance(value, UUID):
+                issues.append(issue)
+
+        for value, issue in (
             (remediation.evidence, "MISSING_EVIDENCE"),
             (remediation.reason, "MISSING_REASON"),
         ):
-            if not _required(value):
+            if not isinstance(value, str) or not value.strip():
                 issues.append(issue)
 
         if not issues:
@@ -98,7 +159,7 @@ def validate_portfolio_remediations(
                     account_subject_id,
                 ) = row
 
-                if str(portfolio_id) != portfolio_key:
+                if portfolio_id != portfolio_key:
                     issues.append("PORTFOLIO_NOT_FOUND")
                 if portfolio_tenant_id != remediation.tenant_id:
                     issues.append("PORTFOLIO_TENANT_MISMATCH")
