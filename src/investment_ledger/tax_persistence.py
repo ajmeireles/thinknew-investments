@@ -64,7 +64,7 @@ def create_tax_calculation_run(
             """,
             (
                 run_id,
-                context.profile.tenant_id,
+                context.profile.subject_id,
                 context.profile.profile_id,
                 context.policy.code,
                 context.policy.version,
