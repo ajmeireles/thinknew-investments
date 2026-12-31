@@ -128,6 +128,15 @@ def test_trade_republic_import_service_persists_fixture():
             """,
             ("dividend-001",),
         ).fetchone()[0]
+        assert connection.execute(
+            """
+            SELECT event_type, event_subtype
+            FROM financial_events
+            WHERE source_transaction_id = %s
+            """,
+            ("referral-001",),
+        ).fetchone() == ("OTHER_INCOME", "REFERRAL_BONUS")
+
         sync_id = connection.execute(
             """
             INSERT INTO external_sync_records
