@@ -129,7 +129,6 @@ This document records the current product strategy. It complements:
 - docs/DATA_MODEL.md;
 - docs/TAX_MODEL.md;
 - docs/TAX_PROFILES.md;
-- docs/IMPORT_PIPELINE.md;
-- docs/PHASE_0.md.
+- docs/IMPORT_PIPELINE.md;.
 
 The repository may evolve the implementation, but changes to the first-jurisdiction strategy should be recorded as an explicit product decision.
