@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from collections.abc import Mapping
 from decimal import Decimal
 from typing import Any
 
@@ -31,6 +32,35 @@ def summarize_events(events: list[dict[str, Any]]) -> dict[str, Any]:
             if value is not None:
                 totals[field] += value
 
+    balance_checks = {}
+    for currency in sorted(
+        set(cash_by_currency) | set(opening_cash) | set(closing_cash)
+    ):
+        movement = cash_by_currency.get(currency, Decimal(0))
+        opening = opening_cash.get(currency)
+        closing = closing_cash.get(currency)
+        expected = opening + movement if opening is not None else None
+        difference = (
+            closing - expected
+            if closing is not None and expected is not None
+            else None
+        )
+        status = (
+            "MATCH"
+            if difference == Decimal(0)
+            else "MISMATCH"
+            if difference is not None
+            else "NOT_AVAILABLE"
+        )
+        balance_checks[currency] = {
+            "opening": opening,
+            "movement": movement,
+            "expected_closing": expected,
+            "actual_closing": closing,
+            "difference": difference,
+            "status": status,
+        }
+
     return {
         "event_count": len(events),
         "event_type_counts": dict(sorted(event_types.items())),
@@ -40,7 +70,26 @@ def summarize_events(events: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def reconcile_events(events: list[dict[str, Any]]) -> dict[str, Any]:
+def _validate_cash_balances(
+    balances: Mapping[str, Decimal] | None,
+    field_name: str,
+) -> dict[str, Decimal]:
+    if balances is None:
+        return {}
+    validated: dict[str, Decimal] = {}
+    for currency, value in balances.items():
+        if not isinstance(value, Decimal):
+            raise TypeError(f"{field_name} values must be Decimal")
+        validated[currency] = value
+    return validated
+
+
+def reconcile_events(
+    events: list[dict[str, Any]],
+    *,
+    opening_cash_by_currency: Mapping[str, Decimal] | None = None,
+    closing_cash_by_currency: Mapping[str, Decimal] | None = None,
+) -> dict[str, Any]:
     """Build a movement-level reconciliation report.
 
     The report intentionally describes movements found in the source document.
@@ -48,6 +97,12 @@ def reconcile_events(events: list[dict[str, Any]]) -> dict[str, Any]:
     are supplied separately by the source.
     """
     cash_by_currency: defaultdict[str, Decimal] = defaultdict(Decimal)
+    opening_cash = _validate_cash_balances(
+        opening_cash_by_currency, "opening_cash_by_currency"
+    )
+    closing_cash = _validate_cash_balances(
+        closing_cash_by_currency, "closing_cash_by_currency"
+    )
     quantity_by_instrument: defaultdict[str, Decimal] = defaultdict(Decimal)
     migration_quantity_by_instrument: defaultdict[str, Decimal] = defaultdict(Decimal)
     unknown_tax_events = 0
@@ -81,4 +136,5 @@ def reconcile_events(events: list[dict[str, Any]]) -> dict[str, Any]:
             sorted(migration_quantity_by_instrument.items())
         ),
         "unknown_tax_event_count": unknown_tax_events,
+        "cash_balance_checks": balance_checks,
     }
