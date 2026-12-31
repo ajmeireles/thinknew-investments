@@ -4,12 +4,12 @@ Public, auditable foundation for a multi-broker and multi-portfolio investment l
 
 The project normalizes heterogeneous broker exports into a canonical financial model and supports:
 
-- multiple brokers, accounts, portfolios, currencies, and tax residences;
+- a multi-broker, multi-portfolio and multi-tenant model with future tax-residence extension points;
 - immutable source evidence and reproducible imports;
-- trades, cash movements, dividends, interest, fees, transfers, and corporate events;
-- source withholding, broker withholding, Portuguese tax assumptions, and foreign-tax credits;
+- trades, cash movements, dividends, interest, fees and transfers; corporate-action support remains future scope;
+- source and intermediary withholding facts, with Portuguese policy and foreign-tax-credit calculations kept as a qualified future layer;
 - FIFO lot tracking and reconciliation;
-- controlled synchronization with Stock Events.
+- a controlled Stock Events payload boundary; remote synchronization remains unqualified.
 
 ## Current phase
 
