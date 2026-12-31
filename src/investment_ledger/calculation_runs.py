@@ -7,7 +7,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
-from investment_ledger.cost_basis import CostBasisResult
+from investment_ledger.cost_basis import CostBasisLot, CostBasisResult
 
 
 @dataclass(frozen=True)
@@ -36,6 +36,7 @@ def build_calculation_run_snapshot(
     *,
     input_event_ids: tuple[str, ...],
     allocations: tuple[tuple[str, CostBasisResult], ...],
+    final_lots: tuple[CostBasisLot, ...] | None = None,
 ) -> dict[str, Any]:
     """Build a JSON-safe calculation snapshot without mutating source records."""
     if not metadata.run_id.strip():
@@ -52,7 +53,19 @@ def build_calculation_run_snapshot(
         raise ValueError("calculation requires at least one allocation result")
 
     serialized_allocations: list[dict[str, Any]] = []
-    remaining_lots: list[dict[str, Any]] = []
+    operation_states: list[dict[str, Any]] = []
+
+    def serialize_lot(lot: CostBasisLot) -> dict[str, Any]:
+        return {
+            "pool": lot.pool_key.__dict__.copy(),
+            "lot_id": lot.lot_id,
+            "acquired_on": lot.acquired_on.isoformat(),
+            "quantity": _decimal_text(lot.quantity),
+            "unit_cost": _decimal_text(lot.unit_cost),
+            "currency": lot.currency,
+            "sequence": lot.sequence,
+        }
+
     for disposition_event_id, result in allocations:
         if not disposition_event_id.strip():
             raise ValueError("disposition event ID is required")
@@ -69,18 +82,21 @@ def build_calculation_run_snapshot(
                     "cost_basis": _decimal_text(allocation.cost_basis),
                 }
             )
-        for lot in result.remaining_lots:
-            remaining_lots.append(
-                {
-                    "pool": lot.pool_key.__dict__.copy(),
-                    "lot_id": lot.lot_id,
-                    "acquired_on": lot.acquired_on.isoformat(),
-                    "quantity": _decimal_text(lot.quantity),
-                    "unit_cost": _decimal_text(lot.unit_cost),
-                    "currency": lot.currency,
-                    "sequence": lot.sequence,
-                }
+        operation_states.append(
+            {
+                "disposition_event_id": disposition_event_id,
+                "remaining_lots": [
+                    serialize_lot(lot) for lot in result.remaining_lots
+                ],
+            }
+        )
+
+    if final_lots is None:
+        if len(allocations) > 1:
+            raise ValueError(
+                "final_lots is required when multiple allocation results are provided"
             )
+        final_lots = allocations[-1][1].remaining_lots
 
     return {
         "run_id": metadata.run_id,
@@ -92,5 +108,6 @@ def build_calculation_run_snapshot(
         "period_to": metadata.period_to.isoformat(),
         "input_event_ids": list(input_event_ids),
         "allocations": serialized_allocations,
-        "remaining_lots": remaining_lots,
+        "operation_states": operation_states,
+        "remaining_lots": [serialize_lot(lot) for lot in final_lots],
     }
