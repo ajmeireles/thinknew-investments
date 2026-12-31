@@ -7,6 +7,7 @@ from investment_ledger.importers.trade_republic import parse_csv
 from investment_ledger.ledger_records import build_ledger_records
 from investment_ledger.migrations import apply_migrations
 from investment_ledger.persistence import persist_document
+from investment_ledger.reversal import reverse_document
 
 
 psycopg = pytest.importorskip("psycopg")
@@ -34,6 +35,7 @@ def test_document_persistence_is_transactional_and_idempotent():
         assert apply_migrations(connection, MIGRATIONS_DIR) == [
             "001_initial_ledger.sql",
             "002_allow_event_dependent_quantities.sql",
+            "003_add_document_reversal.sql",
         ]
 
         tenant_id = connection.execute(
@@ -99,3 +101,31 @@ def test_document_persistence_is_transactional_and_idempotent():
             "financial_events": 10,
             "tax_records": 3,
         }
+
+        reversed_result = reverse_document(
+            connection,
+            source_document_id=first["source_document_id"],
+            reason="Validation found an incorrect source mapping",
+        )
+        repeated_result = reverse_document(
+            connection,
+            source_document_id=first["source_document_id"],
+            reason="Repeated reversal request",
+        )
+
+        assert reversed_result == {
+            "source_document_id": first["source_document_id"],
+            "reversed": True,
+            "event_count": 10,
+        }
+        assert repeated_result == {
+            "source_document_id": first["source_document_id"],
+            "reversed": False,
+            "event_count": 0,
+        }
+        assert connection.execute(
+            "SELECT status FROM source_documents"
+        ).fetchone() == ("REVERSED",)
+        assert connection.execute(
+            "SELECT count(*) FROM financial_events WHERE status = 'VOIDED'"
+        ).fetchone() == (10,)
