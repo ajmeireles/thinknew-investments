@@ -31,6 +31,11 @@ def persist_document(
     source_filename: str | None,
     source_content: str | bytes,
     records: list[dict[str, Any]],
+    source_kind: str = "UNKNOWN",
+    source_system: str | None = None,
+    entered_by: str | None = None,
+    entry_reason: str | None = None,
+    source_reference: str | None = None,
 ) -> dict[str, Any]:
     """Insert one source document and its records exactly once.
 
@@ -72,8 +77,12 @@ def persist_document(
         connection.execute(
             """
             INSERT INTO source_documents
-                (id, portfolio_id, source_format, source_filename, content_sha256)
-            VALUES (%s, %s, %s, %s, %s)
+                (
+                    id, portfolio_id, source_format, source_filename,
+                    content_sha256, source_kind, source_system,
+                    entered_by, entry_reason, source_reference
+                )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 source_document_id,
@@ -81,6 +90,11 @@ def persist_document(
                 source_format,
                 source_filename,
                 content_sha256,
+                source_kind,
+                source_system,
+                entered_by,
+                entry_reason,
+                source_reference,
             ),
         )
 
