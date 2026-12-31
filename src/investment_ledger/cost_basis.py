@@ -12,6 +12,7 @@ from typing import Protocol
 class CostBasisPoolKey:
     """The legally relevant inventory boundary for one cost-basis calculation."""
 
+    tenant_id: str
     subject_id: str
     instrument_id: str
     institution_id: str | None
