@@ -158,3 +158,28 @@ PostgreSQL also enforces the canonical three-letter uppercase format on portfoli
 ### FX rate direction
 
 When both currencies are present, `fx_rate` is expressed as units of `currency` per one unit of `original_currency`. For example, `original_currency=USD`, `currency=EUR` and `fx_rate=0.90` means 1 USD = 0.90 EUR. The database requires `original_amount` and `original_currency` to appear together, and an FX rate requires that original amount context.
+
+
+## Portfolio integrity backfill
+
+Migration 016 blocks new incomplete portfolios while historical rows remain reviewable. The read-only audit is:
+
+```sh
+python scripts/audit_portfolio_integrity.py
+```
+
+Remediation proposals are private JSON outside the repository and are validated with:
+
+```sh
+python scripts/validate_portfolio_remediations.py /private/path/remediations.json
+```
+
+Validation uses a dedicated read-only audit role with `BYPASSRLS`; it is not an application role and a READY result is not authorization to write. Any approved backfill requires explicit Product Owner/accounting approval, a transaction, operator/evidence/reason recording, a post-write audit and rollback on invariant failure. Ambiguous portfolios remain blocked. Only an empty audit result permits validating the deferred constraint and considering a later `NOT NULL` migration.
+
+## Numeric and currency contract
+
+Financial facts use Python `Decimal` and PostgreSQL `NUMERIC`, never binary floating point or PostgreSQL `money`. Source numeric text, locale profile and source scale remain available for audit. Parsing uses an explicit locale profile and rejects ambiguous separators; blind comma/dot replacement is not valid.
+
+Canonical storage keeps unrounded values. Rounding occurs only at an explicit reporting, broker or tax boundary and records scale, mode, reason and rule version. Values beyond supported precision are rejected or flagged rather than silently truncated. The initial implementation targets up to 18 fractional digits while retaining higher-precision source text.
+
+Currency codes are normalized to uppercase three-letter codes. Original amount/currency remain separate from any reporting amount and explicit FX evidence. An FX rate requires both currencies and a source or timestamp cannot exist without the rate. A rate is expressed as units of event currency per one unit of original currency. No rate is invented. Same-currency movements may legitimately have no FX rate. Date-only values remain dates; timezone-aware timestamps are normalized to UTC and ambiguous naive timestamps are rejected.
