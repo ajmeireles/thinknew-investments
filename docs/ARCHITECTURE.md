@@ -52,3 +52,6 @@ or exchange-rate evidence stored in the ledger.
 
 
 Application boundaries normalize locale separators, validate IANA timezones and normalize display currency codes before preferences are stored. Invalid regional settings are rejected rather than silently falling back.
+
+
+Preference updates use an idempotent upsert per tenant. The normalized profile is returned to the caller, while ledger events and source provenance remain untouched.
