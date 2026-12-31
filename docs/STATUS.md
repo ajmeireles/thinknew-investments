@@ -58,7 +58,7 @@ At session end, update this checkpoint with the exact commit, changed files, tes
 The documentation follows the canonical-record pattern used by ThinkNew CMS. The current set contains 13 documents with distinct responsibilities; reusable infrastructure knowledge remains in the common repositories.
 
 Last executable change validated by CI: `7714a7e8564338b14f83761497a6d6eee3f950dc`.
-Validation run: pending for the focused destructive-test remediation. Previous consolidated validation [53057447535](https://github.com/ajmeireles/thinknew-investments/actions/runs/53057447535) succeeded. Do not treat this checkpoint as final acceptance until the new run completes.
+Validation run: [53058027456](https://github.com/ajmeireles/thinknew-investments/actions/runs/53058027456) — Ruff passed; 124 unit tests passed with 8 skipped; 11 PostgreSQL integration tests passed. This validates the focused destructive-test remediation.
 
 Neon remains a private development environment. The schema inventory was verified separately: 27 migrations, 19 public tables and 16 tenant RLS tables. Re-read Neon before every database operation.
 
