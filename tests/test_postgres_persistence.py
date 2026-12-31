@@ -53,6 +53,7 @@ def test_document_persistence_is_transactional_and_idempotent():
             "017_enable_tenant_rls.sql",
             "018_add_event_subtype.sql",
             "019_add_source_adapter_version.sql",
+            "020_add_transfer_lineage.sql",
         ]
 
         tenant_id = connection.execute(
