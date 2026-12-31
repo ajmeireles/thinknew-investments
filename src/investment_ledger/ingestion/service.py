@@ -47,6 +47,7 @@ def ingest_source(
         records=records,
         source_kind=adapter.source_kind,
         source_system=provenance.get("source_system", adapter.source_code),
+        adapter_version=adapter.adapter_version,
         entered_by=provenance.get("entered_by"),
         entry_reason=provenance.get("entry_reason"),
         source_reference=provenance.get("source_reference"),
