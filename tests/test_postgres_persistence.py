@@ -37,6 +37,7 @@ def test_document_persistence_is_transactional_and_idempotent():
             "002_allow_event_dependent_quantities.sql",
             "003_add_document_reversal.sql",
             "004_add_external_reversal_state.sql",
+            "005_add_reversal_request_origin.sql",
         ]
 
         tenant_id = connection.execute(
