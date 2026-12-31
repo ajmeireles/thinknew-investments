@@ -5,6 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 
+TAX_RELEVANT_EVENT_TYPES = {"DIVIDEND", "INTEREST", "OTHER_INCOME"}
+
+
 def build_ledger_records(
     events: list[dict[str, Any]],
     *,
@@ -62,6 +65,7 @@ def build_ledger_records(
 
         tax_records = []
         source_tax = event.get("source_withholding_amount")
+        event_type = event.get("event_type")
         if source_tax is not None:
             tax_records.append(
                 {
@@ -75,7 +79,10 @@ def build_ledger_records(
                     "rule_version": None,
                 }
             )
-        elif event.get("tax_status") == "UNKNOWN":
+        elif (
+            event_type in TAX_RELEVANT_EVENT_TYPES
+            and event.get("tax_status") == "UNKNOWN"
+        ):
             tax_records.append(
                 {
                     "financial_event_key": source_record_key,
