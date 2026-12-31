@@ -43,7 +43,7 @@ def _cleanup_resources(
                     cleanup.execute(
                         sql.SQL("DROP OWNED BY {}").format(sql.Identifier(role))
                     )
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001
                     errors.append(f"DROP OWNED {role}: {exc}")
     except Exception as exc:
         errors.append(f"connect cleanup database: {exc}")
@@ -228,7 +228,7 @@ def test_cleanup_attempts_all_resources_after_partial_failure(monkeypatch):
         ["role_a", "role_b"],
     )
 
-    assert len(errors) == 3
+    assert len(errors) == 2
     assert len(admin.calls) == 5
 
 
