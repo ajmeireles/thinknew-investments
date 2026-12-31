@@ -7,6 +7,7 @@ import pytest
 from investment_ledger.external_reversal import record_external_reversal
 from investment_ledger.import_service import import_trade_republic
 from investment_ledger.migrations import apply_migrations
+from postgres_test_helpers import reset_public_schema
 
 
 psycopg = pytest.importorskip("psycopg")
@@ -21,8 +22,7 @@ def test_trade_republic_import_service_persists_fixture():
         pytest.skip("TEST_DATABASE_URL is not configured")
 
     with psycopg.connect(database_url, autocommit=True) as connection:
-        connection.execute("DROP SCHEMA public CASCADE")
-        connection.execute("CREATE SCHEMA public")
+        reset_public_schema(connection, database_url)
         apply_migrations(connection, MIGRATIONS_DIR)
 
         tenant_id = connection.execute(
