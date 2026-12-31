@@ -36,11 +36,12 @@ def test_initial_schema_executes_in_postgresql():
             "012_enforce_currency_code_format.sql",
             "013_validate_original_amount_context.sql",
             "014_add_global_tax_subject_model.sql",
+            "015_enforce_tenant_isolation.sql",
         ]
         assert second_run == []
         assert connection.execute(
             "SELECT count(*) FROM schema_migrations"
-        ).fetchone() == (14,)
+        ).fetchone() == (15,)
 
         table_names = {
             row[0]
@@ -100,6 +101,27 @@ def test_initial_schema_executes_in_postgresql():
         ).fetchone()
 
         assert quantity_type == ("numeric",)
+
+        tenant_scoped_tables = (
+            "tax_residencies",
+            "tax_profiles",
+            "financial_accounts",
+            "tax_calculation_runs",
+        )
+        for table_name in tenant_scoped_tables:
+            columns = {
+                row[0]
+                for row in connection.execute(
+                    """
+                    SELECT column_name
+                    FROM information_schema.columns
+                    WHERE table_schema = 'public'
+                      AND table_name = %s
+                    """,
+                    (table_name,),
+                )
+            }
+            assert "tenant_id" in columns
 
         event_columns = {
             row[0]
