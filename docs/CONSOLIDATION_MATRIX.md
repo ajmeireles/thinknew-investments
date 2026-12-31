@@ -73,6 +73,20 @@ The persistent development database was checked without mutation:
 
 The Neon database is not being reset. A reset would only be considered after a documented integrity check demonstrated unrecoverable corruption or an explicitly approved replacement plan.
 
+## Consolidation acceptance checklist
+
+A candidate may proceed to review only when all of the following are evidenced:
+
+- [ ] The candidate has one explicit parent baseline and no dependency on the 16 Draft PR branches.
+- [ ] All required migrations 001–027 are present, ordered and checksum-verifiable.
+- [ ] The canonical documents retain the decisions, limitations and safety boundaries from the historical PRs.
+- [ ] Unit, lint and PostgreSQL integration checks pass on the candidate.
+- [ ] PostgreSQL tests do not depend on data left by another test; the current schema-first workaround is treated as transitional.
+- [ ] FIFO snapshots distinguish allocations, per-operation remaining lots and final remaining lots, or the limitation is explicitly excluded from acceptance.
+- [ ] Generic persistence limitations are documented and are not represented as completed functionality.
+- [ ] Neon is verified against the candidate without deleting authorized development data.
+- [ ] No external synchronization, tax certification, production deployment or merge is included in the candidate.
+
 ## Next controlled step
 
-Prepare a consolidation candidate from the verified development line, preserving migration files and historical PRs. Before any branch or file mutation, define the acceptance checklist and the exact scope of the candidate. No merge, production deployment, external synchronization or fiscal certification is authorized by this matrix.
+Prepare a consolidation candidate from the verified development line, preserving migration files and historical PRs. The candidate must be created only after this checklist is used as its acceptance boundary. No merge, production deployment, external synchronization or fiscal certification is authorized by this matrix.
