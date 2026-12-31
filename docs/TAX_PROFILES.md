@@ -44,3 +44,15 @@ reproducible and auditable.
 The user may select analytical methods for simulations, but a tax-reporting method
 must come from the applicable jurisdiction policy. This prevents a user interface
 choice from presenting an unsupported method as a legal result.
+
+
+## Neutral data model
+
+The PostgreSQL model separates `tax_subjects`, `tax_residencies`, `tax_profiles`,
+`financial_accounts` and `tax_calculation_runs`. A subject may be an individual or
+entity. Existing portfolios remain compatible while an optional subject/account link
+is introduced incrementally.
+
+Account type is independent from the instrument held in the account. This allows a
+PPR, ISA, IRA, SIPP or ordinary taxable account to apply its own policy to otherwise
+similar underlying investments.
