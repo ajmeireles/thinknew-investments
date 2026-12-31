@@ -70,3 +70,15 @@ acquisition lots before migrations can participate in FIFO.
 This boundary keeps broker adapters and source formats outside the FIFO strategy.
 Trade Republic, bank APIs, manual entries and other providers must first produce the
 same normalized event contract.
+
+## End-to-end FIFO calculation slice
+
+The `build_fifo_calculation_snapshot` orchestration now runs the supported BUY/SELL
+vertical slice in event-date order and produces one deterministic calculation snapshot.
+The snapshot records the ordered input event identifiers, every SELL allocation and the
+remaining lots after the final disposition.
+
+This slice intentionally rejects unresolved transfer events. A transfer must first be
+validated through explicit transfer lineage and complete-lot carry-forward; it must not
+be inferred as a purchase. Tax-specific treatment, reporting and partial transfers are
+outside this milestone.
