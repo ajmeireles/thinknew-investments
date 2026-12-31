@@ -124,3 +124,17 @@ Original source rows and original numeric text are preserved. Normalized values 
 - event-level execution timestamps are not yet added to the canonical schema;
 - no Neon connection or Cloudflare Worker/API deployment is configured yet;
 - no concrete Stock Events provider adapter or remote reversal endpoint has been qualified.
+
+
+### Currency representation
+
+The core accepts multiple currencies without converting them at ingestion. Currency
+codes are normalized to uppercase three-letter ISO 4217-style codes at the persistence
+boundary (for example, `usd` becomes `USD`). Invalid codes are rejected. The original
+amount and original currency remain available alongside the event currency and any
+explicit `fx_rate`; no exchange rate is invented or silently applied.
+
+The client's display currency is a presentation preference. Changing it must not
+rewrite historical event amounts or source-document provenance. Currency conversion,
+valuation and foreign-exchange gain/loss calculations are separate domain operations
+and require an explicit rate source and valuation timestamp.
