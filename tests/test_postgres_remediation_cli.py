@@ -2,10 +2,11 @@ import json
 import os
 import subprocess
 import sys
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit, urlunsplit
 from uuid import uuid4
 
 import pytest
@@ -22,10 +23,60 @@ REPOSITORY_ROOT = Path(__file__).parents[1]
 
 @dataclass
 class _IsolatedDatabase:
-    admin_url: str
     database_url: str
     database_name: str
     roles: list[str] = field(default_factory=list)
+
+
+def _cleanup_resources(
+    admin,
+    temporary_url: str,
+    temporary_name: str,
+    roles: list[str],
+) -> list[str]:
+    errors: list[str] = []
+
+    try:
+        with psycopg.connect(temporary_url, autocommit=True) as cleanup:
+            for role in roles:
+                try:
+                    cleanup.execute(
+                        sql.SQL("DROP OWNED BY {}").format(sql.Identifier(role))
+                    )
+                except Exception as exc:
+                    errors.append(f"DROP OWNED {role}: {exc}")
+    except Exception as exc:
+        errors.append(f"connect cleanup database: {exc}")
+
+    for role in roles:
+        try:
+            admin.execute(
+                sql.SQL("REVOKE ALL PRIVILEGES ON DATABASE {} FROM {}").format(
+                    sql.Identifier(temporary_name),
+                    sql.Identifier(role),
+                )
+            )
+        except Exception as exc:
+            errors.append(f"REVOKE {role}: {exc}")
+
+    try:
+        admin.execute(
+            sql.SQL("DROP DATABASE {} WITH (FORCE)").format(
+                sql.Identifier(temporary_name)
+            )
+        )
+    except Exception as exc:
+        errors.append(f"DROP DATABASE {temporary_name}: {exc}")
+
+    for role in roles:
+        try:
+            admin.execute(
+                sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(role))
+            )
+        except Exception as exc:
+            errors.append(f"DROP ROLE {role}: {exc}")
+
+    return errors
 
 
 @pytest.fixture
@@ -52,39 +103,28 @@ def isolated_database():
             sql.SQL("CREATE DATABASE {}").format(sql.Identifier(temporary_name))
         )
         isolated = _IsolatedDatabase(
-            admin_url=source_url,
             database_url=temporary_url,
             database_name=temporary_name,
         )
         try:
             yield isolated
         finally:
-            try:
-                with psycopg.connect(temporary_url, autocommit=True) as cleanup:
-                    for role in isolated.roles:
-                        cleanup.execute(
-                            sql.SQL("DROP OWNED BY {}").format(sql.Identifier(role))
-                        )
-            finally:
-                for role in isolated.roles:
-                    admin.execute(
-                        sql.SQL("REVOKE ALL PRIVILEGES ON DATABASE {} FROM {}").format(
-                            sql.Identifier(temporary_name),
-                            sql.Identifier(role),
-                        )
-                    )
-                admin.execute(
-                    sql.SQL("DROP DATABASE {} WITH (FORCE)").format(
-                        sql.Identifier(temporary_name)
-                    )
+            errors = _cleanup_resources(
+                admin,
+                temporary_url,
+                temporary_name,
+                isolated.roles,
+            )
+            if errors:
+                warnings.warn(
+                    "PostgreSQL remediation test cleanup had errors: "
+                    + "; ".join(errors),
+                    RuntimeWarning,
+                    stacklevel=2,
                 )
-                for role in isolated.roles:
-                    admin.execute(
-                        sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(role))
-                    )
 
 
-def _create_role(connection, database_name: str, name: str, bypass_rls: bool) -> None:
+def _create_role(connection, name: str, bypass_rls: bool) -> None:
     bypass = sql.SQL("BYPASSRLS") if bypass_rls else sql.SQL("NOBYPASSRLS")
     connection.execute(
         sql.SQL("CREATE ROLE {} LOGIN PASSWORD {} {}").format(
@@ -93,15 +133,15 @@ def _create_role(connection, database_name: str, name: str, bypass_rls: bool) ->
             bypass,
         )
     )
+
+
+def _grant_role_access(connection, database_name: str, role: str) -> None:
     connection.execute(
         sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(
             sql.Identifier(database_name),
-            sql.Identifier(name),
+            sql.Identifier(role),
         )
     )
-
-
-def _grant_audit_select(connection, role: str) -> None:
     connection.execute(
         sql.SQL("GRANT USAGE ON SCHEMA public, app TO {}").format(
             sql.Identifier(role)
@@ -119,12 +159,25 @@ def _role_url(database_url: str, role: str) -> str:
     role_info["user"] = role
     role_info["password"] = "test-password"
     normalized = conninfo_to_dict(make_conninfo(**role_info))
+
+    parsed = urlsplit(database_url)
     host = normalized.get("host", "localhost")
-    port = normalized.get("port", "5432")
-    database = quote(normalized["dbname"], safe="")
+    port = normalized.get("port")
+    authority_host = f"[{host}]" if ":" in host and not host.startswith("[") else host
+    hostport = f"{authority_host}:{port}" if port else authority_host
     user = quote(normalized["user"], safe="")
     password = quote(normalized["password"], safe="")
-    return f"postgresql://{user}:{password}@{host}:{port}/{database}"
+    database = quote(normalized["dbname"], safe="")
+    authority = f"{user}:{password}@{hostport}"
+    return urlunsplit(
+        (
+            parsed.scheme or "postgresql",
+            authority,
+            f"/{database}",
+            parsed.query,
+            parsed.fragment,
+        )
+    )
 
 
 def _run_cli(database_url: str, payload: list[dict]):
@@ -145,6 +198,52 @@ def _run_cli(database_url: str, payload: list[dict]):
             text=True,
             check=False,
         )
+
+
+def test_cleanup_attempts_all_resources_after_partial_failure(monkeypatch):
+    class FailingConnection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def execute(self, _statement):
+            raise RuntimeError("synthetic cleanup failure")
+
+    class AdminConnection:
+        def __init__(self):
+            self.calls = []
+
+        def execute(self, statement):
+            self.calls.append(statement)
+
+    admin = AdminConnection()
+    monkeypatch.setattr(psycopg, "connect", lambda *_args, **_kwargs: FailingConnection())
+
+    errors = _cleanup_resources(
+        admin,
+        "postgresql://cleanup-db",
+        "temporary_db",
+        ["role_a", "role_b"],
+    )
+
+    assert len(errors) == 3
+    assert len(admin.calls) == 5
+
+
+def test_role_url_preserves_connection_parameters():
+    source = (
+        "postgresql://source:source-password@db.example:5432/investments"
+        "?sslmode=require&connect_timeout=3"
+    )
+
+    result = _role_url(source, "audit role")
+
+    assert "audit%20role:test-password@" in result
+    assert result.endswith(
+        "/investments?sslmode=require&connect_timeout=3"
+    )
 
 
 def test_cli_exercises_isolated_database_and_roles_end_to_end(isolated_database):
@@ -203,21 +302,12 @@ def test_cli_exercises_isolated_database_and_roles_end_to_end(isolated_database)
 
         allowed_role = "remediation_cli_allowed_" + uuid4().hex[:8]
         denied_role = "remediation_cli_denied_" + uuid4().hex[:8]
-        _create_role(
-            setup,
-            isolated_database.database_name,
-            allowed_role,
-            bypass_rls=True,
-        )
-        _create_role(
-            setup,
-            isolated_database.database_name,
-            denied_role,
-            bypass_rls=False,
-        )
-        _grant_audit_select(setup, allowed_role)
-        _grant_audit_select(setup, denied_role)
-        isolated_database.roles.extend((allowed_role, denied_role))
+        _create_role(setup, allowed_role, bypass_rls=True)
+        isolated_database.roles.append(allowed_role)
+        _grant_role_access(setup, isolated_database.database_name, allowed_role)
+        _create_role(setup, denied_role, bypass_rls=False)
+        isolated_database.roles.append(denied_role)
+        _grant_role_access(setup, isolated_database.database_name, denied_role)
 
     payload = [
         {
