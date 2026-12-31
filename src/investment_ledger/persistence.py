@@ -37,10 +37,22 @@ def persist_document(
     The caller supplies an open psycopg connection. All inserts happen in one
     transaction. A repeated portfolio/document hash returns without inserting
     duplicate source rows or financial events.
+
+    A transaction-scoped PostgreSQL advisory lock serializes the existence check
+    and insert for the same portfolio/content hash. This closes the race where
+    two workers could both observe no row before either worker commits.
     """
     content_sha256 = _document_hash(source_content)
 
     with connection.transaction():
+        connection.execute(
+            """
+            SELECT pg_advisory_xact_lock(
+                hashtextextended(%s || ':' || %s, 0)
+            )
+            """,
+            (str(portfolio_id), content_sha256),
+        )
         existing = connection.execute(
             """
             SELECT id
