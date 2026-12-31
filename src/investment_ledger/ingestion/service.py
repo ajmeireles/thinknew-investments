@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from decimal import Decimal
 from typing import Any
 
 from investment_ledger.ingestion.contracts import (
@@ -24,6 +25,8 @@ def ingest_source(
     source_value: Any,
     source_filename: str | None = None,
     provenance: Mapping[str, str | None] | None = None,
+    opening_cash_by_currency: Mapping[str, Decimal] | None = None,
+    closing_cash_by_currency: Mapping[str, Decimal] | None = None,
 ) -> dict[str, Any]:
     """Normalize and persist one source through its adapter."""
     require_source_adapter(adapter)
@@ -57,5 +60,9 @@ def ingest_source(
         "source_kind": adapter.source_kind,
         "normalized_event_count": len(events),
         "reconciliation": summarize_events(events),
-        "movement_reconciliation": reconcile_events(events),
+        "movement_reconciliation": reconcile_events(
+            events,
+            opening_cash_by_currency=opening_cash_by_currency,
+            closing_cash_by_currency=closing_cash_by_currency,
+        ),
     }
