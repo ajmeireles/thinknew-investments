@@ -9,7 +9,7 @@ Run:
 
     python scripts/audit_portfolio_integrity.py
 
-The command only executes a SELECT and returns findings such as:
+The command only executes read-only queries and requires a dedicated privileged audit role with BYPASSRLS. It must not use the normal application role. It returns findings such as:
 
 - MISSING_SUBJECT;
 - INVALID_SUBJECT;
