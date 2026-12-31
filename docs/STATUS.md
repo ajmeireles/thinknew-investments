@@ -2,9 +2,9 @@
 
 Date: 2026-12-31  
 Repository: ajmeireles/thinknew-investments  
-Active Draft PR: [#16](https://github.com/ajmeireles/thinknew-investments/pull/16)  
-Development branch: feat/fifo-normalized-event-bridge  
-Base branch: feat/trade-republic-csv-shape-validation
+Active Draft PR: [#17](https://github.com/ajmeireles/thinknew-investments/pull/17)  
+Development branch: consolidation/workbench-20261231  
+Base branch: main
 
 ## Current scope
 
@@ -57,8 +57,8 @@ At session end, update this checkpoint with the exact commit, changed files, tes
 
 The documentation follows the canonical-record pattern used by ThinkNew CMS. The current set contains 13 documents with distinct responsibilities; reusable infrastructure knowledge remains in the common repositories.
 
-Last executable change validated by CI: `8fb3ddb35dc07f77da4b5c72816b0f5d3e1a2b28`.
-Validation run: [53053034830](https://github.com/ajmeireles/thinknew-investments/actions/runs/53053034830) — `test` and `postgres-integration` succeeded; the PostgreSQL job executed 11 tests and all passed. Later documentation-only checkpoint commits do not change this executable revision.
+Last executable change validated by CI: `7714a7e8564338b14f83761497a6d6eee3f950dc`.
+Validation run: pending for the focused destructive-test remediation. Previous consolidated validation [53057447535](https://github.com/ajmeireles/thinknew-investments/actions/runs/53057447535) succeeded. Do not treat this checkpoint as final acceptance until the new run completes.
 
 Neon remains a private development environment. The schema inventory was verified separately: 27 migrations, 19 public tables and 16 tenant RLS tables. Re-read Neon before every database operation.
 
@@ -69,7 +69,7 @@ No merge, production deployment, external synchronization or fiscal certificatio
 
 ## Process review
 
-The integration-test workflow previously maintained a manual filename list. That allowed a new PostgreSQL test to exist and pass locally while being absent from CI. Automatic discovery now includes every `test_postgres_*.py` file, with the schema bootstrap test deliberately executed first because the current tests share one database lifecycle.
+The integration-test workflow previously maintained a manual filename list. That allowed a new PostgreSQL test to exist and pass locally while being absent from CI. Automatic discovery now includes every `test_postgres_*.py` file. Destructive schema setup is centralized in `tests/postgres_test_helpers.py`, which requires the exact local `investments_test` database and `ALLOW_DESTRUCTIVE_TEST_DB=1`.
 
 The first automatic-discovery run exposed that order dependency: run [53052869848](https://github.com/ajmeireles/thinknew-investments/actions/runs/53052869848) failed in `test_initial_schema_executes_in_postgresql` after another test had already applied migrations. The workflow was corrected and run [53053034830](https://github.com/ajmeireles/thinknew-investments/actions/runs/53053034830) passed with 11 PostgreSQL tests.
 
