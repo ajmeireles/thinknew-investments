@@ -7,8 +7,13 @@ kept auditable through an explicit entry identifier and raw input fields.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from decimal import Decimal, InvalidOperation
 from typing import Any
+
+from investment_ledger.numeric import (
+    PT_PORTUGAL,
+    NumberFormatProfile,
+    parse_exact_decimal,
+)
 
 
 MANUAL_EVENT_TYPES = {
@@ -29,23 +34,29 @@ def _required(entry: Mapping[str, Any], field: str) -> Any:
     return value
 
 
-def _decimal(entry: Mapping[str, Any], field: str) -> Decimal | None:
-    value = entry.get(field)
-    if value is None or value == "":
-        return None
-    if isinstance(value, float):
-        raise TypeError(f"manual entry {field} must not use binary float")
-    try:
-        return Decimal(str(value))
-    except InvalidOperation as exc:
-        raise ValueError(f"invalid decimal for manual entry {field}") from exc
-
-
 class ManualEntryAdapter:
     source_code = "manual"
     source_kind = "MANUAL_ENTRY"
 
-    def normalize(self, source: Mapping[str, Any] | list[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    def __init__(self, *, number_format: NumberFormatProfile = PT_PORTUGAL):
+        self.number_format = number_format
+
+    def _decimal(
+        self,
+        entry: Mapping[str, Any],
+        field: str,
+    ):
+        parsed = parse_exact_decimal(
+            entry.get(field),
+            profile=self.number_format,
+            field=f"manual entry {field}",
+        )
+        return parsed.value if parsed is not None else None
+
+    def normalize(
+        self,
+        source: Mapping[str, Any] | list[Mapping[str, Any]],
+    ) -> list[dict[str, Any]]:
         entries = source if isinstance(source, list) else [source]
         normalized: list[dict[str, Any]] = []
 
@@ -68,7 +79,7 @@ class ManualEntryAdapter:
                 "fx_rate",
             )
             decimals = {
-                field: _decimal(entry, field) for field in numeric_fields
+                field: self._decimal(entry, field) for field in numeric_fields
             }
             raw_numeric_fields = {
                 field: str(entry[field])
