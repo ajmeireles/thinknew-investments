@@ -26,11 +26,12 @@ def test_initial_schema_executes_in_postgresql():
             "002_allow_event_dependent_quantities.sql",
             "003_add_document_reversal.sql",
             "004_add_external_reversal_state.sql",
+            "005_add_reversal_request_origin.sql",
         ]
         assert second_run == []
         assert connection.execute(
             "SELECT count(*) FROM schema_migrations"
-        ).fetchone() == (4,)
+        ).fetchone() == (5,)
 
         table_names = {
             row[0]
