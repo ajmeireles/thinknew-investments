@@ -16,9 +16,27 @@ Create an auditable investment ledger that can ingest different broker formats i
 
 Source facts are immutable. Normalization and calculations are versioned and reproducible.
 
+The canonical core must not depend on a broker, Stock Events, a database vendor,
+an API provider or a deployment platform. Provider-specific formats and
+semantics belong in adapters at the integration boundary. An adapter may
+translate canonical facts or return external results, but it must not redefine
+the canonical ledger or become the source of tax evidence.
+
 ## Multi-portfolio model
 
 Every financial event belongs to a portfolio/account. Consolidated reports are queries over portfolios; they do not erase portfolio boundaries.
+
+## Integration boundary
+
+The dependency direction is:
+
+source adapters -> staging -> canonical core -> derived calculations
+canonical core -> provider adapters
+
+The core owns the contracts and audit state. Each provider adapter owns only
+the translation, authentication and provider limitations for that external
+system. Replacing an integration must not require changing the canonical schema
+or financial calculations.
 
 ## Public/private boundary
 
