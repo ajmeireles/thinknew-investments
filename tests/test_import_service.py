@@ -132,9 +132,9 @@ def test_trade_republic_import_service_persists_fixture():
             """
             SELECT event_type, event_subtype
             FROM financial_events
-            WHERE event_type = %s
+            WHERE source_transaction_id = %s
             """,
-            ("OTHER_INCOME",),
+            ("referral-001",),
         ).fetchone() == ("OTHER_INCOME", "REFERRAL_BONUS")
 
         sync_id = connection.execute(
