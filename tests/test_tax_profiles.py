@@ -25,6 +25,7 @@ def _policy() -> TaxPolicy:
 def _profile() -> TaxProfile:
     return TaxProfile(
         profile_id=uuid4(),
+        tenant_id=uuid4(),
         subject_id=uuid4(),
         jurisdiction_country="pt",
         regime="irs",
