@@ -44,6 +44,8 @@ def build_ledger_records(
             "source_transaction_id": event.get("source_transaction_id"),
             "event_type": event.get("event_type", "UNKNOWN"),
             "event_subtype": event.get("event_subtype"),
+            "transfer_lineage_id": event.get("transfer_lineage_id"),
+            "transfer_role": event.get("transfer_role"),
             "status": "POSTED",
             "trade_date": event.get("date"),
             "value_date": event.get("date"),
