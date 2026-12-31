@@ -57,11 +57,20 @@ At session end, update this checkpoint with the exact commit, changed files, tes
 
 The documentation follows the canonical-record pattern used by ThinkNew CMS. The current set contains 13 documents with distinct responsibilities; reusable infrastructure knowledge remains in the common repositories.
 
-Last code revision covered by CI: `78aeb74f4de28fc94a86359bb6a9649a5b96240b`.
-Latest CI run: [53051070710](https://github.com/ajmeireles/thinknew-investments/actions/runs/53051070710) — `test` and `postgres-integration` succeeded; unit suite 123 passed and 8 skipped, PostgreSQL integration 11 passed.
+Last executable change validated by CI: `8fb3ddb35dc07f77da4b5c72816b0f5d3e1a2b28`.
+Validation run: [53053034830](https://github.com/ajmeireles/thinknew-investments/actions/runs/53053034830) — `test` and `postgres-integration` succeeded; the PostgreSQL job executed 11 tests and all passed. Later documentation-only checkpoint commits do not change this executable revision.
 
 Neon remains a private development environment. The schema inventory was verified separately: 27 migrations, 19 public tables and 16 tenant RLS tables. Re-read Neon before every database operation.
 
 Generic persistence still lacks replayable writes for service-period links, correction records and income-distribution details. The next functional increment should address that boundary before any frontend work.
 
 No merge, production deployment, external synchronization or fiscal certification is authorized by this checkpoint.
+
+
+## Process review
+
+The integration-test workflow previously maintained a manual filename list. That allowed a new PostgreSQL test to exist and pass locally while being absent from CI. Automatic discovery now includes every `test_postgres_*.py` file, with the schema bootstrap test deliberately executed first because the current tests share one database lifecycle.
+
+The first automatic-discovery run exposed that order dependency: run [53052869848](https://github.com/ajmeireles/thinknew-investments/actions/runs/53052869848) failed in `test_initial_schema_executes_in_postgresql` after another test had already applied migrations. The workflow was corrected and run [53053034830](https://github.com/ajmeireles/thinknew-investments/actions/runs/53053034830) passed with 11 PostgreSQL tests.
+
+Process controls are recorded in `CONTRIBUTING.md`: bounded increments, explicit branch targeting, CI-driven test discovery, repeatable Neon operations, non-stale checkpoints and milestone-based independent audits.
