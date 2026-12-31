@@ -155,3 +155,12 @@ The command reads the CSV locally, applies checked migrations, normalizes it, an
 Every import is reconciled without overwriting either representation. Checks include source count/fingerprint, cash by currency, instrument quantities, transaction totals, dividends gross/net/tax, fees, transfers, technical migrations, closing positions and optional external holdings. Differences are classified as `MATCH`, `ROUNDING_DIFFERENCE`, `MISSING_SOURCE_DATA`, `CLASSIFICATION_DIFFERENCE`, `UNRESOLVED` or `EXPECTED_TECHNICAL_MOVEMENT`; each requires an explanation, evidence and status.
 
 Before external synchronization, the import report includes source/portfolio, period and row counts, event counts, cash and positions, dividends/interest, withholding confidence, technical movements, reconciliation differences, pending decisions and next action. Real reports and source files remain private; the repository may contain only anonymized summaries and fixtures.
+
+
+## Provider service periods
+
+A provider branch or service-entity change is temporal context, not a change to canonical financial facts. The model records the provider branch, country, effective dates, evidence and confirmation status, with event-level assignment for source documents spanning more than one period.
+
+For the Trade Republic development fixture, the Product Owner confirmed that the technical MIGRATION/DELIVERY pair dated 2026-09-17 represents the change from the German branch to the Portuguese branch. Events before that date belong to the German service period; events on or after it belong to the Portuguese period. The pair remains technical and is not a disposal.
+
+This context does not decide Portuguese IRS classification. Future policy must still consider payer, source country, income type and withholding actually observed. Original rows, numeric text, source withholding and branch provenance remain preserved.
