@@ -13,8 +13,6 @@ dependencies = []
 
 [project.scripts]
 import-trade-republic = "investment_ledger.cli:main"
-audit-portfolio-integrity = "audit_portfolio_integrity:main"
-validate-portfolio-remediations = "validate_portfolio_remediations:main"
 
 [project.optional-dependencies]
 dev = [
