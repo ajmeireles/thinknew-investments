@@ -27,11 +27,12 @@ def test_initial_schema_executes_in_postgresql():
             "003_add_document_reversal.sql",
             "004_add_external_reversal_state.sql",
             "005_add_reversal_request_origin.sql",
+            "006_add_source_provenance.sql",
         ]
         assert second_run == []
         assert connection.execute(
             "SELECT count(*) FROM schema_migrations"
-        ).fetchone() == (5,)
+        ).fetchone() == (6,)
 
         table_names = {
             row[0]
@@ -67,3 +68,22 @@ def test_initial_schema_executes_in_postgresql():
         ).fetchone()
 
         assert quantity_type == ("numeric",)
+
+        provenance_columns = {
+            row[0]
+            for row in connection.execute(
+                """
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'source_documents'
+                """
+            )
+        }
+        assert {
+            "source_kind",
+            "source_system",
+            "entered_by",
+            "entry_reason",
+            "source_reference",
+        } <= provenance_columns
