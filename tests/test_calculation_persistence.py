@@ -5,7 +5,6 @@ from datetime import date
 from pathlib import Path
 from uuid import uuid4
 
-import pytest
 
 from investment_ledger.calculation_persistence import persist_calculation_snapshot
 from investment_ledger.migrations import apply_migrations
