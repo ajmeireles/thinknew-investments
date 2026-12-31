@@ -38,11 +38,12 @@ def test_initial_schema_executes_in_postgresql():
             "014_add_global_tax_subject_model.sql",
             "015_enforce_tenant_isolation.sql",
             "016_harden_tenant_account_and_portfolio_integrity.sql",
+            "017_enable_tenant_rls.sql",
         ]
         assert second_run == []
         assert connection.execute(
             "SELECT count(*) FROM schema_migrations"
-        ).fetchone() == (16,)
+        ).fetchone() == (17,)
 
         table_names = {
             row[0]
