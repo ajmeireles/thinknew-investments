@@ -47,7 +47,15 @@ src/investment_ledger/external_adapter.py defines:
 - the read method required to confirm the provider status;
 - the rule that adapters return data but do not update the local database directly.
 
-The local orchestration remains responsible for calling record_external_reversal after an adapter result is received.
+The orchestration in
+src/investment_ledger/external_sync_service.py:
+
+1. loads and validates the local synchronization record;
+2. verifies that the adapter matches the stored provider;
+3. calls the adapter outside the local database transaction;
+4. records the normalized result locally;
+5. converts adapter exceptions to FAILED without voiding the local event;
+6. leaves a still-pending REQUESTED provider status unchanged during polling.
 
 - REQUESTED records that a remote reversal was started.
 - REQUESTED also records whether the initiator was USER, SYSTEM or PROVIDER, who requested it, the reason and any remote request identifier.
@@ -75,6 +83,7 @@ Original source rows and original numeric text are preserved. Normalized values 
 - committed imports can be reversed without deleting evidence;
 - confirmed external reversals can be reflected locally;
 - reversal origin and reason can be audited;
+- provider exceptions do not automatically void local events;
 - the source document remains the evidence anchor.
 
 ## Current limitations
