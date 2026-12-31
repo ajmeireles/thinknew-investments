@@ -5,6 +5,7 @@ import pytest
 from investment_ledger.ingestion.contracts import require_source_adapter
 from investment_ledger.ingestion.manual import ManualEntryAdapter
 from investment_ledger.ingestion.trade_republic import TradeRepublicAdapter
+from investment_ledger.numeric import EN_US
 
 
 def test_manual_entry_normalizes_to_source_independent_event():
@@ -15,18 +16,32 @@ def test_manual_entry_normalizes_to_source_independent_event():
             "date": "2026-12-10",
             "currency": "eur",
             "instrument_isin": "PTSON0AM0001",
-            "gross_amount": "10.000000000000000001",
-            "source_withholding_amount": "1.500000000000000000",
-            "net_amount": "8.500000000000000001",
+            "gross_amount": "10.000.000,000000000001",
+            "source_withholding_amount": "1.500.000,000000000000",
+            "net_amount": "8.500.000,000000000001",
             "notes": "Manual confirmation",
         }
     )[0]
 
     assert event["source_transaction_id"] == "manual-001"
     assert event["currency"] == "EUR"
-    assert event["gross_amount"] == Decimal("10.000000000000000001")
-    assert event["source_withholding_amount"] == Decimal("1.500000000000000000")
-    assert event["raw_numeric_fields"]["gross_amount"] == "10.000000000000000001"
+    assert event["gross_amount"] == Decimal("10000000.000000000001")
+    assert event["source_withholding_amount"] == Decimal("1500000.000000000000")
+    assert event["raw_numeric_fields"]["gross_amount"] == "10.000.000,000000000001"
+
+
+def test_manual_entry_supports_another_explicit_locale():
+    event = ManualEntryAdapter(number_format=EN_US).normalize(
+        {
+            "entry_id": "manual-us-001",
+            "event_type": "CASH_DEPOSIT",
+            "date": "2026-12-10",
+            "currency": "USD",
+            "net_amount": "1,234.56",
+        }
+    )[0]
+
+    assert event["net_amount"] == Decimal("1234.56")
 
 
 def test_manual_entry_rejects_float_values():
