@@ -198,17 +198,14 @@ def parse_csv(content: str) -> list[dict[str, Any]]:
     seen_transaction_ids: dict[str, int] = {}
     for row_number, row in enumerate(reader, start=2):
         transaction_id = (row.get("transaction_id") or "").strip()
-        if not transaction_id:
-            raise ValueError(
-                f"Missing transaction_id at Trade Republic CSV row {row_number}"
-            )
-        previous_row = seen_transaction_ids.get(transaction_id)
-        if previous_row is not None:
-            raise ValueError(
-                f"Duplicate transaction_id {transaction_id!r} at CSV rows "
-                f"{previous_row} and {row_number}"
-            )
-        seen_transaction_ids[transaction_id] = row_number
+        if transaction_id:
+            previous_row = seen_transaction_ids.get(transaction_id)
+            if previous_row is not None:
+                raise ValueError(
+                    f"Duplicate transaction_id {transaction_id!r} at CSV rows "
+                    f"{previous_row} and {row_number}"
+                )
+            seen_transaction_ids[transaction_id] = row_number
         events.append(normalize_row(row))
 
     return events
