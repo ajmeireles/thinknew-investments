@@ -1,5 +1,6 @@
 import os
 from datetime import date
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -9,7 +10,7 @@ from investment_ledger.migrations import apply_migrations
 
 
 psycopg = pytest.importorskip("psycopg")
-MIGRATIONS_DIR = __import__("pathlib").Path(__file__).parents[1] / "db" / "migrations"
+MIGRATIONS_DIR = Path(__file__).parents[1] / "db" / "migrations"
 
 
 def test_calculation_snapshot_is_persisted_without_mutating_events():
