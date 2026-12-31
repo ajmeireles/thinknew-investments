@@ -80,6 +80,38 @@ def _fx_rate_timestamp(row: dict[str, str]) -> str | None:
     return None
 
 
+def _assert_numeric_fidelity(
+    row: dict[str, str],
+    result: dict[str, Any],
+    event_type: str,
+) -> None:
+    """Reject any normalization that changes a source decimal unexpectedly."""
+    mappings = (
+        ("shares", "quantity", False),
+        ("price", "unit_price", False),
+        ("amount", "net_amount", False),
+        ("tax", "source_withholding_amount", True),
+        ("fee", "fee_amount", True),
+        ("original_amount", "original_amount", False),
+        ("fx_rate", "fx_rate", False),
+    )
+    for source_field, event_field, absolute in mappings:
+        raw_value = row.get(source_field)
+        if raw_value in (None, ""):
+            continue
+        # Dividend and interest share counts are eligibility metadata, not holdings.
+        if source_field == "shares" and event_type in {"DIVIDEND", "INTEREST"}:
+            continue
+        expected = _decimal(raw_value)
+        if absolute and expected is not None:
+            expected = abs(expected)
+        if result.get(event_field) != expected:
+            raise ValueError(
+                f"numeric normalization mismatch for {source_field}: "
+                f"source={raw_value!r}, normalized={result.get(event_field)!r}"
+            )
+
+
 def _event_timestamp(row: dict[str, str]) -> str | None:
     """Return only an explicit timezone-aware source timestamp."""
     for field in ("event_timestamp", "timestamp", "datetime"):
@@ -152,6 +184,7 @@ def normalize_row(row: dict[str, str]) -> dict[str, Any]:
     if event_type in {"DIVIDEND", "INTEREST"}:
         result["quantity"] = None
 
+    _assert_numeric_fidelity(row, result, event_type)
     return result
 
 
