@@ -185,6 +185,8 @@ def test_rls_isolates_tenants_for_non_owner_role():
     if not database_url:
         pytest.skip("TEST_DATABASE_URL is not configured")
 
+    role_name = "tenant_rls_test_user"
+    with psycopg.connect(database_url, autocommit=True) as connection:
     assert connection.execute(
         """
         SELECT relrowsecurity, relforcerowsecurity
@@ -193,8 +195,6 @@ def test_rls_isolates_tenants_for_non_owner_role():
         """
     ).fetchone() == (True, True)
 
-    role_name = "tenant_rls_test_user"
-    with psycopg.connect(database_url, autocommit=True) as connection:
         connection.execute(
             "DO $$ BEGIN CREATE ROLE tenant_rls_test_user NOLOGIN; "
             "EXCEPTION WHEN duplicate_object THEN NULL; END $$"
