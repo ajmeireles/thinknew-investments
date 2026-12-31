@@ -86,11 +86,11 @@ def isolated_database():
 def _create_role(connection, database_name: str, name: str, bypass_rls: bool) -> None:
     bypass = sql.SQL("BYPASSRLS") if bypass_rls else sql.SQL("NOBYPASSRLS")
     connection.execute(
-        sql.SQL("CREATE ROLE {} LOGIN PASSWORD %s {}").format(
+        sql.SQL("CREATE ROLE {} LOGIN PASSWORD {} {}").format(
             sql.Identifier(name),
+            sql.Literal("test-password"),
             bypass,
-        ),
-        ("test-password",),
+        )
     )
     connection.execute(
         sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(
