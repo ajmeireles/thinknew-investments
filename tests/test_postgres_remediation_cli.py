@@ -45,7 +45,7 @@ def _cleanup_resources(
                     )
                 except Exception as exc:  # noqa: BLE001
                     errors.append(f"DROP OWNED {role}: {exc}")
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         errors.append(f"connect cleanup database: {exc}")
 
     for role in roles:
@@ -56,7 +56,7 @@ def _cleanup_resources(
                     sql.Identifier(role),
                 )
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             errors.append(f"REVOKE {role}: {exc}")
 
     try:
@@ -65,7 +65,7 @@ def _cleanup_resources(
                 sql.Identifier(temporary_name)
             )
         )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         errors.append(f"DROP DATABASE {temporary_name}: {exc}")
 
     for role in roles:
@@ -73,7 +73,7 @@ def _cleanup_resources(
             admin.execute(
                 sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(role))
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             errors.append(f"DROP ROLE {role}: {exc}")
 
     return errors
