@@ -38,34 +38,10 @@ def test_document_persistence_is_transactional_and_idempotent():
     with psycopg.connect(database_url, autocommit=True) as connection:
         connection.execute("DROP SCHEMA public CASCADE")
         connection.execute("CREATE SCHEMA public")
-        assert apply_migrations(connection, MIGRATIONS_DIR) == [
-            "001_initial_ledger.sql",
-            "002_allow_event_dependent_quantities.sql",
-            "003_add_document_reversal.sql",
-            "004_add_external_reversal_state.sql",
-            "005_add_reversal_request_origin.sql",
-            "006_add_source_provenance.sql",
-            "007_add_temporal_provenance.sql",
-            "008_add_fx_rate_provenance.sql",
-            "009_validate_fx_context.sql",
-            "010_add_tenant_display_preferences.sql",
-            "011_add_event_timestamp.sql",
-            "012_enforce_currency_code_format.sql",
-            "013_validate_original_amount_context.sql",
-            "014_add_global_tax_subject_model.sql",
-            "015_enforce_tenant_isolation.sql",
-            "016_harden_tenant_account_and_portfolio_integrity.sql",
-            "017_enable_tenant_rls.sql",
-            "018_add_event_subtype.sql",
-            "019_add_source_adapter_version.sql",
-            "020_add_transfer_lineage.sql",
-            "021_add_calculation_snapshot.sql",
-            "022_add_portfolio_service_periods.sql",
-            "023_add_event_service_period.sql",
-            "024_add_documentary_evidence_links.sql",
-            "025_add_event_corrections.sql",
-            "026_add_income_distribution_details.sql",
-        ]
+        expected_migrations = sorted(
+            migration.name for migration in MIGRATIONS_DIR.glob("*.sql")
+        )
+        assert apply_migrations(connection, MIGRATIONS_DIR) == expected_migrations
 
         tenant_id = connection.execute(
             """
