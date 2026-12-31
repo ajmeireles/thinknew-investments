@@ -2,10 +2,15 @@
 
 Stock Events is an external visualization and synchronization target, not the canonical ledger.
 
+The core financial model, persistence and calculations must not depend on Stock
+Events. Provider-specific code lives under
+src/investment_ledger/integrations/stock_events/
+and can be replaced without changing the canonical ledger.
+
 ## Current API evidence
 
 The mapping in
-src/investment_ledger/stock_events_payload.py
+src/investment_ledger/integrations/stock_events/payload.py
 is based on the Stock Events OpenAPI document supplied for this project:
 
 https://stockevents.app/api/v1/openapi.yaml
