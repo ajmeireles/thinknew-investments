@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -79,6 +80,25 @@ def _fx_rate_timestamp(row: dict[str, str]) -> str | None:
     return None
 
 
+def _event_timestamp(row: dict[str, str]) -> str | None:
+    """Return only an explicit timezone-aware source timestamp."""
+    for field in ("event_timestamp", "timestamp", "datetime"):
+        value = row.get(field)
+        if value in (None, ""):
+            continue
+        normalized = value.strip().replace("Z", "+00:00")
+        try:
+            parsed = datetime.fromisoformat(normalized)
+        except ValueError as exc:
+            raise ValueError(f"Invalid event timestamp: {value!r}") from exc
+        if parsed.tzinfo is None:
+            raise ValueError(
+                f"Event timestamp requires an explicit timezone: {value!r}"
+            )
+        return value
+    return None
+
+
 def normalize_row(row: dict[str, str]) -> dict[str, Any]:
     missing = REQUIRED_COLUMNS.difference(row)
     if missing:
@@ -95,6 +115,7 @@ def normalize_row(row: dict[str, str]) -> dict[str, Any]:
         "source_category": row.get("category") or None,
         "event_type": event_type,
         "date": row.get("date") or None,
+        "event_timestamp": _event_timestamp(row),
         "currency": normalize_currency_code(row.get("currency")),
         "asset_class": row.get("asset_class") or None,
         "instrument_isin": row.get("symbol") or None,
