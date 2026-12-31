@@ -5,6 +5,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from urllib.parse import quote
 from uuid import uuid4
 
 import pytest
@@ -117,7 +118,13 @@ def _role_url(database_url: str, role: str) -> str:
     role_info = conninfo_to_dict(database_url)
     role_info["user"] = role
     role_info["password"] = "test-password"
-    return make_conninfo("postgresql://", **role_info)
+    normalized = conninfo_to_dict(make_conninfo(**role_info))
+    host = normalized.get("host", "localhost")
+    port = normalized.get("port", "5432")
+    database = quote(normalized["dbname"], safe="")
+    user = quote(normalized["user"], safe="")
+    password = quote(normalized["password"], safe="")
+    return f"postgresql://{user}:{password}@{host}:{port}/{database}"
 
 
 def _run_cli(database_url: str, payload: list[dict]):
