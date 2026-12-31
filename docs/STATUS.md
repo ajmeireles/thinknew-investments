@@ -38,7 +38,7 @@ Before continuing, inspect:
 - the active PR HEAD and changed files;
 - the latest CI runs and actual test results;
 - the latest migration files and Neon migration state;
-- relevant domain documents, especially DATA_MODEL.md, ARCHITECTURE.md, IMPORT_PIPELINE.md, NUMERIC_PRECISION.md and PERSISTENCE.md.
+- relevant domain documents, especially DATA_MODEL.md, ARCHITECTURE.md, IMPORT_PIPELINE.md and PERSISTENCE.md.
 
 ## Pending decisions
 
