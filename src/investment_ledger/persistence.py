@@ -209,7 +209,7 @@ def persist_document(
                     event_data.get("source_withholding_amount"),
                     event_data.get("domestic_tax_amount"),
                     event_data.get("net_amount"),
-                    normalize_currency_code(event_data.get("currency")),
+                    event_currency,
                     event_data.get("original_amount"),
                     original_currency,
                     event_data.get("fx_rate"),
