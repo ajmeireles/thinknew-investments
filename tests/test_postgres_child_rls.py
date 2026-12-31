@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from investment_ledger.migrations import apply_migrations
-from tests.postgres_test_helpers import reset_public_schema
+from postgres_test_helpers import reset_public_schema
 
 
 psycopg = pytest.importorskip("psycopg")
