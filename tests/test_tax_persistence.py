@@ -35,7 +35,7 @@ def _context() -> TaxCalculationContext:
     return TaxCalculationContext.from_profile(
         TaxProfile(
             profile_id=uuid4(),
-            tenant_id=uuid4(),
+            subject_id=uuid4(),
             jurisdiction_country="PT",
             regime="IRS",
             tax_year=2026,
