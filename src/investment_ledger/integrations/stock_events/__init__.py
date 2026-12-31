@@ -1,0 +1,1 @@
+"""Stock Events adapter implementation."""
