@@ -36,7 +36,7 @@ class TaxProfile:
     effective_from: date
     effective_to: date | None = None
 
-    def validate(self) -> "TaxProfile":
+    def validate(self) -> TaxProfile:
         country = self.jurisdiction_country.strip().upper()
         if len(country) != 2 or not country.isalpha():
             raise ValueError("jurisdiction_country must be a two-letter code")
@@ -78,7 +78,7 @@ class TaxCalculationContext:
         cls,
         profile: TaxProfile,
         policy: TaxPolicy,
-    ) -> "TaxCalculationContext":
+    ) -> TaxCalculationContext:
         normalized_profile = profile.validate()
         if normalized_profile.policy_code != policy.code:
             raise ValueError("profile and policy codes do not match")
