@@ -37,6 +37,11 @@ def set_tenant_context(connection: Any, tenant_id: UUID | str) -> None:
     )
 
 
+def set_read_only_transaction(connection: Any) -> None:
+    """Make the current PostgreSQL transaction reject all write statements."""
+    connection.execute("SET TRANSACTION READ ONLY")
+
+
 def open_connection(environ: Mapping[str, str] | None = None) -> Any:
     """Open a psycopg connection using the configured PostgreSQL URL."""
     import psycopg
