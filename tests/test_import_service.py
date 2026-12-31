@@ -99,6 +99,12 @@ def test_trade_republic_import_service_persists_fixture():
         assert result["inserted"] is True
         assert result["normalized_event_count"] == 10
         assert result["event_count"] == 10
+        assert result["movement_reconciliation"]["cash_movement_by_currency"] == {
+            "EUR": 616.39
+        }
+        assert result["movement_reconciliation"][
+            "technical_migration_quantity_by_instrument"
+        ] == {"IE000TEST001": 0}
         assert connection.execute(
             "SELECT count(*) FROM financial_events"
         ).fetchone() == (10,)
