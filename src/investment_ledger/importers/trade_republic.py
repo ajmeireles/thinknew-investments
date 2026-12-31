@@ -23,6 +23,15 @@ EVENT_MAP = {
 }
 
 REQUIRED_COLUMNS = {"date", "type", "amount", "currency", "transaction_id"}
+NUMERIC_SOURCE_COLUMNS = (
+    "shares",
+    "price",
+    "amount",
+    "tax",
+    "fee",
+    "original_amount",
+    "fx_rate",
+)
 
 
 def _decimal(value: str | None) -> Decimal | None:
@@ -43,6 +52,15 @@ def _withholding(value: str | None) -> Decimal | None:
 
 def _event_type(row: dict[str, str]) -> str:
     return EVENT_MAP.get(row.get("type", ""), "UNKNOWN")
+
+
+def _raw_numeric_fields(row: dict[str, str]) -> dict[str, str]:
+    """Retain source numeric text; its scale is part of the audit evidence."""
+    return {
+        field: row[field]
+        for field in NUMERIC_SOURCE_COLUMNS
+        if row.get(field) not in (None, "")
+    }
 
 
 def normalize_row(row: dict[str, str]) -> dict[str, Any]:
@@ -85,6 +103,7 @@ def normalize_row(row: dict[str, str]) -> dict[str, Any]:
             if row.get("tax") == "0.00"
             else "UNKNOWN"
         ),
+        "raw_numeric_fields": _raw_numeric_fields(row),
         "raw": dict(row),
     }
 
