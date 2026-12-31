@@ -207,15 +207,61 @@ def test_rls_isolates_tenants_for_non_owner_role():
             """,
             ("RLS_TEST", "RLS test broker"),
         ).fetchone()[0]
+        subject_one = connection.execute(
+            """
+            INSERT INTO tax_subjects (tenant_id, subject_type, legal_name)
+            VALUES (%s, %s, %s)
+            RETURNING id
+            """,
+            (tenant_one, "INDIVIDUAL", "RLS person one"),
+        ).fetchone()[0]
+        subject_two = connection.execute(
+            """
+            INSERT INTO tax_subjects (tenant_id, subject_type, legal_name)
+            VALUES (%s, %s, %s)
+            RETURNING id
+            """,
+            (tenant_two, "INDIVIDUAL", "RLS person two"),
+        ).fetchone()[0]
+        account_one = connection.execute(
+            """
+            INSERT INTO financial_accounts
+                (
+                    tenant_id, subject_id, broker_id, account_type,
+                    external_account_id
+                )
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING id
+            """,
+            (tenant_one, subject_one, broker_id, "TAXABLE_BROKERAGE", "rls-one"),
+        ).fetchone()[0]
+        account_two = connection.execute(
+            """
+            INSERT INTO financial_accounts
+                (
+                    tenant_id, subject_id, broker_id, account_type,
+                    external_account_id
+                )
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING id
+            """,
+            (tenant_two, subject_two, broker_id, "TAXABLE_BROKERAGE", "rls-two"),
+        ).fetchone()[0]
         connection.execute(
             """
             INSERT INTO portfolios
-                (tenant_id, broker_id, external_account_id, display_name, base_currency)
-            VALUES (%s, %s, %s, %s, %s), (%s, %s, %s, %s, %s)
+                (
+                    tenant_id, broker_id, external_account_id, display_name,
+                    base_currency, subject_id, financial_account_id
+                )
+            VALUES (%s, %s, %s, %s, %s, %s, %s),
+                   (%s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 tenant_one, broker_id, "rls-one", "RLS one", "EUR",
+                subject_one, account_one,
                 tenant_two, broker_id, "rls-two", "RLS two", "EUR",
+                subject_two, account_two,
             ),
         )
         connection.execute(
