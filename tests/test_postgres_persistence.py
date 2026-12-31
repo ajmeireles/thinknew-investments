@@ -95,6 +95,43 @@ def test_document_persistence_is_transactional_and_idempotent():
                 "account-001",
             ),
         ).fetchone()[0]
+        second_tenant_id = connection.execute(
+            """
+            INSERT INTO tenants (name, tax_residence_country)
+            VALUES (%s, %s)
+            RETURNING id
+            """,
+            ("Second tenant", "PT"),
+        ).fetchone()[0]
+        second_subject_id = connection.execute(
+            """
+            INSERT INTO tax_subjects (tenant_id, subject_type, legal_name)
+            VALUES (%s, %s, %s)
+            RETURNING id
+            """,
+            (second_tenant_id, "INDIVIDUAL", "Second person"),
+        ).fetchone()[0]
+        second_account_id = connection.execute(
+            """
+            INSERT INTO financial_accounts
+                (
+                    tenant_id, subject_id, broker_id, account_type,
+                    account_jurisdiction, external_account_id
+                )
+            VALUES (%s, %s, %s, %s, %s, %s)
+            RETURNING id
+            """,
+            (
+                second_tenant_id,
+                second_subject_id,
+                broker_id,
+                "TAXABLE_BROKERAGE",
+                "PT",
+                "account-001",
+            ),
+        ).fetchone()[0]
+        assert second_account_id is not None
+
         portfolio_id = connection.execute(
             """
             INSERT INTO portfolios
