@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
@@ -106,7 +106,7 @@ def parse_local_instant(
         ) from exc
 
     if parsed.tzinfo is not None:
-        utc_value = parsed.astimezone(timezone.utc)
+        utc_value = parsed.astimezone(UTC)
     else:
         first = parsed.replace(tzinfo=zone, fold=0)
         second = parsed.replace(tzinfo=zone, fold=1)
@@ -115,7 +115,7 @@ def parse_local_instant(
                 f"ambiguous local datetime for {field}: {raw_text!r}; "
                 "source offset or explicit fold is required"
             )
-        utc_value = first.astimezone(timezone.utc)
+        utc_value = first.astimezone(UTC)
 
     round_trip = utc_value.astimezone(zone).replace(tzinfo=None)
     if parsed.tzinfo is None and round_trip != parsed:
