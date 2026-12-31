@@ -51,6 +51,7 @@ def test_document_persistence_is_transactional_and_idempotent():
             "015_enforce_tenant_isolation.sql",
             "016_harden_tenant_account_and_portfolio_integrity.sql",
             "017_enable_tenant_rls.sql",
+            "018_add_event_subtype.sql",
         ]
 
         tenant_id = connection.execute(
