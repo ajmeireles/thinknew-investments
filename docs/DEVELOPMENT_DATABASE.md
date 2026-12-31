@@ -8,7 +8,6 @@ The persistent development database is hosted in a dedicated Neon project:
 - region: `aws-eu-central-1`;
 - PostgreSQL: 17;
 - default branch: `main`;
-- branch id: `br-fancy-sky-bgd6vs7b`.
 
 No connection string, password or personal financial data is stored in this repository.
 
