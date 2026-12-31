@@ -15,6 +15,15 @@ For every source document:
 
 The advisory lock closes the race where two workers could both observe no row before either worker commits. It is scoped to the transaction and released automatically on commit or rollback.
 
+## Current implementation boundary
+
+`persist_document()` currently persists source documents, source records,
+financial events and tax records transactionally. The schema also contains
+documentary-evidence links, service-period links, manual-correction records and
+income-distribution details, but the generic import function does not populate
+those structures yet. They require explicit, separately tested operations and
+must not be described as replayable by the generic importer until implemented.
+
 ## Source provenance
 
 The canonical event does not contain provider-specific business logic, but its
@@ -107,7 +116,7 @@ Original source rows and original numeric text are preserved. Normalized values 
 - concurrent import of the same portfolio/document hash is serialized and remains idempotent;
 - a failed transaction must not leave a partial document;
 - source provenance remains queryable without provider-specific core logic;
-- source temporal context remains queryable;
+- source dates, timestamps and temporal provenance remain queryable;
 - source withholding is stored separately from event net cash;
 - explicit zero withholding remains different from unknown withholding;
 - committed imports can be reversed without deleting evidence;
@@ -122,6 +131,7 @@ Original source rows and original numeric text are preserved. Normalized values 
 - portfolio, tenant and broker provisioning are outside this module;
 - source-document replacement/versioning is not implemented;
 - event-level execution timestamps are not yet added to the canonical schema;
+- generic persistence does not yet write service-period links, correction records or income-distribution details;
 - no Neon connection or Cloudflare Worker/API deployment is configured yet;
 - no concrete Stock Events provider adapter or remote reversal endpoint has been qualified.
 
