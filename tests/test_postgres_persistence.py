@@ -40,6 +40,7 @@ def test_document_persistence_is_transactional_and_idempotent():
             "004_add_external_reversal_state.sql",
             "005_add_reversal_request_origin.sql",
             "006_add_source_provenance.sql",
+            "007_add_temporal_provenance.sql",
         ]
 
         tenant_id = connection.execute(
@@ -78,6 +79,9 @@ def test_document_persistence_is_transactional_and_idempotent():
             source_kind="BROKER_FILE_CSV",
             source_system="trade_republic",
             source_reference="fixture-trade-republic",
+            source_locale="pt-PT",
+            source_timezone="Europe/Lisbon",
+            source_calendar="gregorian",
         )
         second = persist_document(
             connection,
@@ -94,7 +98,8 @@ def test_document_persistence_is_transactional_and_idempotent():
         assert second["source_document_id"] == first["source_document_id"]
         assert connection.execute(
             """
-            SELECT source_kind, source_system, source_reference
+            SELECT source_kind, source_system, source_reference,
+                   source_locale, source_timezone, source_calendar
             FROM source_documents
             WHERE id = %s
             """,
@@ -103,6 +108,9 @@ def test_document_persistence_is_transactional_and_idempotent():
             "BROKER_FILE_CSV",
             "trade_republic",
             "fixture-trade-republic",
+            "pt-PT",
+            "Europe/Lisbon",
+            "gregorian",
         )
 
         counts = {
@@ -162,6 +170,8 @@ def test_document_persistence_is_transactional_and_idempotent():
                     records=records,
                     source_kind="BROKER_FILE_CSV",
                     source_system="trade_republic",
+                    source_locale="pt-PT",
+                    source_timezone="Europe/Lisbon",
                 )
 
         with ThreadPoolExecutor(max_workers=2) as executor:
