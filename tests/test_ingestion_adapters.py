@@ -5,6 +5,7 @@ import pytest
 from investment_ledger.ingestion.contracts import require_source_adapter
 from investment_ledger.ingestion.manual import ManualEntryAdapter
 from investment_ledger.ingestion.trade_republic import TradeRepublicAdapter
+from investment_ledger.importers.trade_republic import normalize_row
 from investment_ledger.numeric import EN_US
 
 
@@ -98,5 +99,36 @@ def test_manual_entry_requires_complete_fx_context() -> None:
                 "currency": "EUR",
                 "original_currency": "USD",
                 "fx_rate": "0,9",
+            }
+        )
+
+
+def test_trade_republic_preserves_explicit_transfer_lineage():
+    event = normalize_row(
+        {
+            "date": "2026-12-10",
+            "type": "TRANSFER_OUT",
+            "amount": "-10",
+            "currency": "EUR",
+            "transaction_id": "transfer-out-001",
+            "transfer_lineage_id": "transfer-001",
+            "transfer_role": "TRANSFER_OUT",
+        }
+    )
+
+    assert event["transfer_lineage_id"] == "transfer-001"
+    assert event["transfer_role"] == "TRANSFER_OUT"
+
+
+def test_trade_republic_rejects_incomplete_transfer_lineage():
+    with pytest.raises(ValueError, match="provided together"):
+        normalize_row(
+            {
+                "date": "2026-12-10",
+                "type": "TRANSFER_OUT",
+                "amount": "-10",
+                "currency": "EUR",
+                "transaction_id": "transfer-out-001",
+                "transfer_lineage_id": "transfer-001",
             }
         )
