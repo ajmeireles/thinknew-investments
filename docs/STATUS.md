@@ -24,11 +24,12 @@ Neon development project: thinknew-investments-dev. The current schema and data 
 
 Real financial documents and personal data are not committed to this public repository.
 
-## Completed in the current documented increment
+## Completed in the current increment
 
-- Agent-independent continuity principle recorded in docs/CONTINUATION.md.
-- Factual-data and analytical independence recorded in docs/DATA_INDEPENDENCE.md.
-- Common engineering workflow aligned with the ThinkNew CMS methodology through AGENTS.md, CONTRIBUTING.md, DECISIONS.md and VALIDATION.md.
+- Repository continuity and engineering workflow aligned with the ThinkNew CMS methodology.
+- Canonical fact and analytical independence recorded in docs/ARCHITECTURE.md.
+- Tests updated to include migrations 022–026.
+- Development database inventory synchronized with Neon: 26 migrations, 19 public tables and 13 tenant RLS tables.
 
 ## Evidence to recover
 
@@ -37,7 +38,7 @@ Before continuing, inspect:
 - the active PR HEAD and changed files;
 - the latest CI runs and actual test results;
 - the latest migration files and Neon migration state;
-- relevant domain documents, especially DATA_MODEL.md, ARCHITECTURE.md, IMPORT_PIPELINE.md, NUMERIC_PRECISION.md and DATA_INDEPENDENCE.md.
+- relevant domain documents, especially DATA_MODEL.md, ARCHITECTURE.md, IMPORT_PIPELINE.md, NUMERIC_PRECISION.md and PERSISTENCE.md.
 
 ## Pending decisions
 
