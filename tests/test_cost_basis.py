@@ -95,3 +95,21 @@ def test_method_resolution_keeps_future_methods_open() -> None:
     assert resolve_cost_basis_method("fifo").method_code == "FIFO"
     with pytest.raises(ValueError, match="not implemented"):
         resolve_cost_basis_method("LIFO")
+
+
+def test_fifo_rejects_lots_from_another_tenant() -> None:
+    other_pool = CostBasisPoolKey(
+        tenant_id="tenant-2",
+        subject_id="subject-1",
+        instrument_id="instrument-1",
+        institution_id="broker-1",
+        financial_account_id="account-1",
+    )
+
+    with pytest.raises(ValueError, match="cost-basis pool"):
+        FifoCostBasis().allocate(
+            (_lot("foreign-tenant-lot", date(2026, 1, 1), "1", "10", 1, other_pool),),
+            quantity=Decimal(1),
+            currency="EUR",
+            pool_key=POOL,
+        )
