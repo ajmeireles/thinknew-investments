@@ -187,7 +187,7 @@ def persist_document(
                 INSERT INTO financial_events
                     (
                         id, portfolio_id, source_record_id, instrument_id,
-                        source_transaction_id, event_type, status,
+                        source_transaction_id, event_type, event_subtype, status,
                         trade_date, value_date, settlement_date, event_timestamp,
                         quantity, unit_price, gross_amount, fee_amount,
                         source_withholding_amount, domestic_tax_amount, net_amount,
@@ -196,7 +196,7 @@ def persist_document(
                         raw_numeric_fields, normalization_warnings
                     )
                 VALUES (
-                    %s, %s, %s, %s, %s, %s, %s,
+                    %s, %s, %s, %s, %s, %s, %s, %s,
                     %s, %s, %s,
                     %s, %s, %s, %s,
                     %s, %s, %s,
@@ -211,6 +211,7 @@ def persist_document(
                     instrument_id,
                     event_data.get("source_transaction_id"),
                     event_data.get("event_type", "UNKNOWN"),
+                    event_data.get("event_subtype"),
                     event_data.get("status", "POSTED"),
                     _as_date(event_data.get("trade_date")),
                     _as_date(event_data.get("value_date")),
