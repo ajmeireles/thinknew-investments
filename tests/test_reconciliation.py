@@ -47,9 +47,9 @@ def test_movement_reconciliation_separates_cash_quantities_and_tax_gaps():
         "EUR": Decimal("616.39")
     }
     assert report["quantity_movement_by_instrument"] == {
-        "IE000TEST001": Decimal("-1")
+        "IE000TEST001": Decimal(-1)
     }
     assert report["technical_migration_quantity_by_instrument"] == {
-        "IE000TEST001": Decimal("0")
+        "IE000TEST001": Decimal(0)
     }
     assert report["unknown_tax_event_count"] == 8
