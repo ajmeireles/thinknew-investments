@@ -187,7 +187,7 @@ def test_rls_isolates_tenants_for_non_owner_role():
 
     role_name = "tenant_rls_test_user"
     with psycopg.connect(database_url, autocommit=True) as connection:
-    assert connection.execute(
+        assert connection.execute(
         """
         SELECT relrowsecurity, relforcerowsecurity
         FROM pg_class
