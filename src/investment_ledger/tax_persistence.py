@@ -17,14 +17,15 @@ def persist_tax_profile(connection: Any, profile: TaxProfile) -> TaxProfile:
             """
             INSERT INTO tax_profiles
                 (
-                    id, subject_id, jurisdiction_country, regime, tax_year,
+                    id, tenant_id, subject_id, jurisdiction_country, regime, tax_year,
                     policy_code, reporting_currency, effective_from,
                     effective_to, confirmation_status
                 )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 normalized.profile_id,
+                normalized.tenant_id,
                 normalized.subject_id,
                 normalized.jurisdiction_country,
                 normalized.regime,
@@ -56,14 +57,15 @@ def create_tax_calculation_run(
             """
             INSERT INTO tax_calculation_runs
                 (
-                    id, subject_id, tax_profile_id, policy_code,
+                    id, tenant_id, subject_id, tax_profile_id, policy_code,
                     policy_version, method_code, period_from, period_to,
                     status
                 )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 run_id,
+                context.profile.tenant_id,
                 context.profile.subject_id,
                 context.profile.profile_id,
                 context.policy.code,
