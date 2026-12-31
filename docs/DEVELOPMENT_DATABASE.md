@@ -53,3 +53,13 @@ The fixture uses clearly synthetic identifiers and must not be interpreted as re
 GitHub Actions uses a fresh PostgreSQL service container for each integration run. Migrations are applied from `db/migrations/` and the container is destroyed afterwards. Neon is the persistent development inspection environment; it is not a replacement for version-controlled migrations.
 
 The future application path is `client -> Cloudflare Worker/API -> Cloudflare Hyperdrive -> Neon PostgreSQL`. It is not required for the current phase. Any application connection must use a restricted secret, separate from CI and production credentials. Personalized financial responses must not be cached as shared responses, and real source files remain outside this public repository.
+
+
+## Shared knowledge dependencies
+
+For Neon, Cloudflare Worker/API, Hyperdrive or connector work, consult the current relevant evidence in:
+
+- [thinknew-infrastructure](https://github.com/ajmeireles/thinknew-infrastructure);
+- [thinknew-connectors](https://github.com/ajmeireles/thinknew-connectors).
+
+Distinguish DOCUMENTED, REPORTED, VERIFIED, PASS, NOT_TESTED and BLOCKED. Use official provider documentation for gaps and record project-specific evidence here. Do not copy secrets, private endpoints, customer data or unreviewed operational identifiers into this public repository.
