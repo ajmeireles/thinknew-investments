@@ -33,11 +33,12 @@ def test_initial_schema_executes_in_postgresql():
             "009_validate_fx_context.sql",
             "010_add_tenant_display_preferences.sql",
             "011_add_event_timestamp.sql",
+            "012_enforce_currency_code_format.sql",
         ]
         assert second_run == []
         assert connection.execute(
             "SELECT count(*) FROM schema_migrations"
-        ).fetchone() == (11,)
+        ).fetchone() == (12,)
 
         table_names = {
             row[0]
