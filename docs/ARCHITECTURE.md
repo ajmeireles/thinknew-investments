@@ -41,3 +41,11 @@ or financial calculations.
 ## Public/private boundary
 
 Code, documentation, schemas, tests, and anonymized fixtures are public. Real financial documents, database contents, identifiers, and credentials remain private.
+
+
+## Regional display preferences
+
+Each tenant can have independent presentation preferences: locale, IANA timezone,
+display currency and calendar. These preferences affect presentation and new user
+input defaults only. They never reinterpret historical amounts, dates, source locale,
+or exchange-rate evidence stored in the ledger.
