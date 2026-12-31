@@ -238,7 +238,6 @@ def test_document_persistence_is_transactional_and_idempotent():
         first = persist_document(
             connection,
             tenant_id=str(tenant_id),
-            tenant_id=str(tenant_id),
 
             portfolio_id=str(portfolio_id),
             source_format="trade_republic_csv",
