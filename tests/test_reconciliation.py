@@ -31,7 +31,7 @@ def test_reconciliation_summary_preserves_event_categories_and_totals():
     }
     assert summary["technical_migration_count"] == 2
     assert summary["totals"] == {
-        "gross_amount": Decimal(10),
+        "gross_amount": Decimal("11.25"),
         "net_amount": Decimal("616.39"),
         "fee_amount": Decimal(2),
         "source_withholding_amount": Decimal("2.86"),
