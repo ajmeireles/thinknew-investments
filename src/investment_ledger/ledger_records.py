@@ -50,6 +50,7 @@ def build_ledger_records(
             "trade_date": event.get("date"),
             "value_date": event.get("date"),
             "settlement_date": event.get("date"),
+            "event_timestamp": event.get("event_timestamp"),
             "instrument_isin": event.get("instrument_isin"),
             "instrument_name": event.get("instrument_name"),
             "quantity": event.get("quantity"),
@@ -62,6 +63,8 @@ def build_ledger_records(
             "original_amount": event.get("original_amount"),
             "original_currency": event.get("original_currency"),
             "fx_rate": event.get("fx_rate"),
+            "fx_rate_source": event.get("fx_rate_source"),
+            "fx_rate_timestamp": event.get("fx_rate_timestamp"),
             "raw_numeric_fields": event.get("raw_numeric_fields", {}),
             "normalization_warnings": [],
         }
