@@ -53,3 +53,40 @@ def test_movement_reconciliation_separates_cash_quantities_and_tax_gaps():
         "IE000TEST001": Decimal(0)
     }
     assert report["unknown_tax_event_count"] == 1
+
+
+def test_reconciliation_matches_optional_opening_and_closing_cash():
+    events = parse_csv(FIXTURE.read_text())
+    report = reconcile_events(
+        events,
+        opening_cash_by_currency={"EUR": Decimal("1000.00")},
+        closing_cash_by_currency={"EUR": Decimal("1616.39")},
+    )
+
+    assert report["cash_balance_checks"]["EUR"] == {
+        "opening": Decimal("1000.00"),
+        "movement": Decimal("616.39"),
+        "expected_closing": Decimal("1616.39"),
+        "actual_closing": Decimal("1616.39"),
+        "difference": Decimal(0),
+        "status": "MATCH",
+    }
+
+
+def test_reconciliation_marks_balance_mismatch():
+    events = parse_csv(FIXTURE.read_text())
+    report = reconcile_events(
+        events,
+        opening_cash_by_currency={"EUR": Decimal("1000.00")},
+        closing_cash_by_currency={"EUR": Decimal("1600.00")},
+    )
+
+    assert report["cash_balance_checks"]["EUR"]["status"] == "MISMATCH"
+    assert report["cash_balance_checks"]["EUR"]["difference"] == Decimal("-16.39")
+
+
+def test_reconciliation_marks_missing_balances_not_available():
+    events = parse_csv(FIXTURE.read_text())
+    report = reconcile_events(events)
+
+    assert report["cash_balance_checks"]["EUR"]["status"] == "NOT_AVAILABLE"
