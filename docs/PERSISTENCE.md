@@ -12,6 +12,26 @@ For every source document:
 3. return the existing document without inserting duplicates when it was already imported;
 4. otherwise insert the source document, source rows, financial events and tax records in one transaction.
 
+## Transaction rollback
+
+If any insert or validation step fails before the transaction commits, PostgreSQL rolls back the complete import. No partial source document, event or tax record should remain.
+
+## Post-commit reversal
+
+If an error is discovered after a successful commit, use
+src/investment_ledger/reversal.py.
+
+The reversal process:
+
+1. requires a non-empty reason;
+2. locks and marks the source document as REVERSED;
+3. marks its financial events as VOIDED;
+4. preserves all original source rows and values;
+5. is idempotent when requested again;
+6. refuses to proceed automatically when an event has already been externally synchronized.
+
+This is an auditable business reversal, not a destructive database delete. External systems require a separate reconciliation process.
+
 ## Audit chain
 
 The persisted relationship is:
@@ -26,6 +46,7 @@ Original source rows and original numeric text are preserved. Normalized values 
 - a failed transaction must not leave a partial document;
 - source withholding is stored separately from event net cash;
 - explicit zero withholding remains different from unknown withholding;
+- committed imports can be reversed without deleting evidence;
 - the source document remains the evidence anchor.
 
 ## Current limitations
