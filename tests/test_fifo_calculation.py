@@ -100,3 +100,64 @@ def test_fifo_orchestrator_rejects_unresolved_transfer_event():
             instrument_isin="IE000TEST001",
             currency="EUR",
         )
+
+
+def test_multiple_sales_preserve_operation_states_and_final_lots():
+    metadata = CalculationRunMetadata(
+        run_id="run-multiple-sales",
+        subject_id="subject-1",
+        policy_code="PT_INVESTMENTS",
+        policy_version="2026.1",
+        method_code="FIFO",
+        period_from=date(2026, 1, 1),
+        period_to=date(2026, 12, 31),
+    )
+    events = [
+        {
+            "event_type": "BUY",
+            "source_transaction_id": "buy-001",
+            "instrument_isin": "IE000TEST001",
+            "date": "2026-01-02",
+            "quantity": Decimal(3),
+            "unit_price": Decimal(100),
+        },
+        {
+            "event_type": "SELL",
+            "source_transaction_id": "sell-001",
+            "instrument_isin": "IE000TEST001",
+            "date": "2026-02-01",
+            "quantity": Decimal(-1),
+        },
+        {
+            "event_type": "SELL",
+            "source_transaction_id": "sell-002",
+            "instrument_isin": "IE000TEST001",
+            "date": "2026-03-01",
+            "quantity": Decimal(-1),
+        },
+    ]
+
+    snapshot = build_fifo_calculation_snapshot(
+        events,
+        metadata=metadata,
+        strategy=FifoCostBasis(),
+        pool_key=POOL,
+        instrument_isin="IE000TEST001",
+        currency="EUR",
+    )
+
+    assert [
+        state["disposition_event_id"]
+        for state in snapshot["operation_states"]
+    ] == ["sell-001", "sell-002"]
+    assert [
+        lot["quantity"]
+        for lot in snapshot["operation_states"][0]["remaining_lots"]
+    ] == ["2"]
+    assert [
+        lot["quantity"]
+        for lot in snapshot["operation_states"][1]["remaining_lots"]
+    ] == ["1"]
+    assert [
+        lot["quantity"] for lot in snapshot["remaining_lots"]
+    ] == ["1"]
