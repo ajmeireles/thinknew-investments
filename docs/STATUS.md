@@ -28,8 +28,9 @@ Real financial documents and personal data are not committed to this public repo
 
 - Repository continuity and engineering workflow aligned with the ThinkNew CMS methodology.
 - Canonical fact and analytical independence recorded in docs/ARCHITECTURE.md.
-- Tests updated to include migrations 022–026.
-- Development database inventory synchronized with Neon: 26 migrations, 19 public tables and 13 tenant RLS tables.
+- Tests updated to include migrations 022–027.
+- Migration 027 protects service periods, corrections and income-distribution details with tenant RLS.
+- Development database inventory synchronized with Neon: 27 migrations, 19 public tables and 16 tenant RLS tables.
 
 ## Evidence to recover
 
@@ -56,9 +57,11 @@ At session end, update this checkpoint with the exact commit, changed files, tes
 
 The documentation follows the canonical-record pattern used by ThinkNew CMS. The current set contains 13 documents with distinct responsibilities; reusable infrastructure knowledge remains in the common repositories.
 
-Latest verified revision: `1b6f51414941a44195423b414549822cb897a811`.
-Latest CI run: [53049397542](https://github.com/ajmeireles/thinknew-investments/actions/runs/53049397542) — `test` and `postgres-integration` succeeded; unit suite 123 passed and 7 skipped, PostgreSQL integration 10 passed.
+Last code revision covered by CI: `a92f512f6b69ffbb1aeda40c8ec7fa1b9cf8eb17`.
+Latest CI run: [53050576934](https://github.com/ajmeireles/thinknew-investments/actions/runs/53050576934) — `test` and `postgres-integration` succeeded; unit suite 123 passed and 8 skipped, PostgreSQL integration 10 passed.
 
-Neon remains a private development environment. The schema inventory was verified separately: 26 migrations, 19 public tables and 13 tenant RLS tables. Re-read Neon before every database operation.
+Neon remains a private development environment. The schema inventory was verified separately: 27 migrations, 19 public tables and 16 tenant RLS tables. Re-read Neon before every database operation.
+
+Generic persistence still lacks replayable writes for service-period links, correction records and income-distribution details. The next functional increment should address that boundary before any frontend work.
 
 No merge, production deployment, external synchronization or fiscal certification is authorized by this checkpoint.
