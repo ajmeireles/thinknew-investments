@@ -94,4 +94,5 @@ def build_fifo_calculation_snapshot(
         metadata,
         input_event_ids=tuple(input_event_ids),
         allocations=tuple(allocations),
+        final_lots=lots,
     )
