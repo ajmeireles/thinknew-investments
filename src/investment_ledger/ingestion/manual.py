@@ -1,0 +1,99 @@
+"""Manual financial event adapter.
+
+Manual entries use the same normalized event shape as broker adapters and are
+kept auditable through an explicit entry identifier and raw input fields.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+
+MANUAL_EVENT_TYPES = {
+    "BUY",
+    "SELL",
+    "DIVIDEND",
+    "INTEREST",
+    "OTHER_INCOME",
+    "CASH_DEPOSIT",
+    "CASH_WITHDRAWAL",
+}
+
+
+def _required(entry: Mapping[str, Any], field: str) -> Any:
+    value = entry.get(field)
+    if value is None or value == "":
+        raise ValueError(f"manual entry requires {field}")
+    return value
+
+
+def _decimal(entry: Mapping[str, Any], field: str) -> Decimal | None:
+    value = entry.get(field)
+    if value is None or value == "":
+        return None
+    if isinstance(value, float):
+        raise TypeError(f"manual entry {field} must not use binary float")
+    try:
+        return Decimal(str(value))
+    except InvalidOperation as exc:
+        raise ValueError(f"invalid decimal for manual entry {field}") from exc
+
+
+class ManualEntryAdapter:
+    source_code = "manual"
+    source_kind = "MANUAL_ENTRY"
+
+    def normalize(self, source: Mapping[str, Any] | list[Mapping[str, Any]]) -> list[dict[str, Any]]:
+        entries = source if isinstance(source, list) else [source]
+        normalized: list[dict[str, Any]] = []
+
+        for entry in entries:
+            event_type = _required(entry, "event_type")
+            if event_type not in MANUAL_EVENT_TYPES:
+                raise ValueError(f"unsupported manual event type: {event_type}")
+            entry_id = str(_required(entry, "entry_id"))
+            date = str(_required(entry, "date"))
+            currency = str(_required(entry, "currency")).upper()
+
+            numeric_fields = (
+                "quantity",
+                "unit_price",
+                "gross_amount",
+                "net_amount",
+                "source_withholding_amount",
+                "fee_amount",
+                "original_amount",
+                "fx_rate",
+            )
+            decimals = {
+                field: _decimal(entry, field) for field in numeric_fields
+            }
+            raw_numeric_fields = {
+                field: str(entry[field])
+                for field in numeric_fields
+                if field in entry and entry[field] not in (None, "")
+            }
+
+            normalized.append(
+                {
+                    "source_transaction_id": entry_id,
+                    "event_type": event_type,
+                    "date": date,
+                    "currency": currency,
+                    "instrument_isin": entry.get("instrument_isin"),
+                    "instrument_name": entry.get("instrument_name"),
+                    **decimals,
+                    "original_currency": entry.get("original_currency"),
+                    "tax_status": (
+                        "CONFIRMED_WITHHOLDING"
+                        if decimals["source_withholding_amount"] is not None
+                        else "UNKNOWN"
+                    ),
+                    "raw_numeric_fields": raw_numeric_fields,
+                    "raw": dict(entry),
+                }
+            )
+
+        return normalized
