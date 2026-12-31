@@ -50,6 +50,7 @@ def test_document_persistence_is_transactional_and_idempotent():
             "014_add_global_tax_subject_model.sql",
             "015_enforce_tenant_isolation.sql",
             "016_harden_tenant_account_and_portfolio_integrity.sql",
+            "017_enable_tenant_rls.sql",
         ]
 
         tenant_id = connection.execute(
