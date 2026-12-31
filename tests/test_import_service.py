@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from investment_ledger.external_reversal import record_external_reversal
 from investment_ledger.import_service import import_trade_republic
 from investment_ledger.migrations import apply_migrations
 
@@ -62,3 +63,41 @@ def test_trade_republic_import_service_persists_fixture():
         assert connection.execute(
             "SELECT count(*) FROM financial_events"
         ).fetchone() == (10,)
+
+        event_id = connection.execute(
+            """
+            SELECT id
+            FROM financial_events
+            WHERE source_transaction_id = %s
+            """,
+            ("dividend-001",),
+        ).fetchone()[0]
+        sync_id = connection.execute(
+            """
+            INSERT INTO external_sync_records
+                (financial_event_id, provider, external_record_id, sync_status)
+            VALUES (%s, %s, %s, %s)
+            RETURNING id
+            """,
+            (event_id, "stock_events", "se-dividend-001", "SYNCED"),
+        ).fetchone()[0]
+
+        reversed_result = record_external_reversal(
+            connection,
+            external_sync_record_id=str(sync_id),
+            status="REVERSED",
+            reason="Provider confirmed remote reversal",
+        )
+        repeated_result = record_external_reversal(
+            connection,
+            external_sync_record_id=str(sync_id),
+            status="REVERSED",
+            reason="Repeated confirmation",
+        )
+
+        assert reversed_result["event_voided"] is True
+        assert repeated_result["event_voided"] is False
+        assert connection.execute(
+            "SELECT status FROM financial_events WHERE id = %s",
+            (event_id,),
+        ).fetchone() == ("VOIDED",)
