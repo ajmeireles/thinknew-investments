@@ -13,13 +13,13 @@ No connection string, password or personal financial data is stored in this repo
 
 ## Schema status
 
-The current branch contains migrations 001 through 026. They have been applied to the Neon development database and recorded in `schema_migrations`.
+The current branch contains migrations 001 through 027. They have been applied to the Neon development database and recorded in `schema_migrations`.
 
 The database currently contains:
 
-- 26 recorded migrations;
+- 27 recorded migrations;
 - 19 public tables;
-- tenant RLS enabled on 13 tenant-owned tables.
+- tenant RLS enabled on 16 tenant-owned tables.
 
 The migration files in `db/migrations/` remain the source of truth. Neon is a persistent integration environment, not a replacement for version-controlled migrations.
 
