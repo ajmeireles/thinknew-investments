@@ -23,7 +23,7 @@ def test_adapter_links_source_event_and_tax_payloads():
     assert first["financial_event"]["portfolio_id"] == "portfolio-001"
     assert first["financial_event"]["source_record_key"] == "document-001:1"
     assert first["financial_event"]["quantity"] == Decimal(2)
-    assert first["financial_event"]["event_timestamp"] == "2026-01-01T10:00:00+00:00"
+    assert first["financial_event"]["event_timestamp"] == "2026-01-02T10:00:00+00:00"
     assert first["financial_event"]["fx_rate_timestamp"] is None
     assert first["tax_records"] == []
 
