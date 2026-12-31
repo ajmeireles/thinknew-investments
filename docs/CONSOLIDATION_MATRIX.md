@@ -32,7 +32,7 @@ This document records the read-only reconciliation of the development PR chain a
 | 13 | Source transaction identifiers | `feat/referral-event-subtype` | `fix/trade-republic-fixture-column-alignment` | Preserve provenance |
 | 14 | Source adapter version | `fix/trade-republic-fixture-column-alignment` | `feat/source-adapter-version-provenance` | Preserve provenance contract |
 | 15 | Malformed CSV rejection | `feat/source-adapter-version-provenance` | `feat/trade-republic-csv-shape-validation` | Preserve parser boundary |
-| 16 | FIFO, transfers, evidence and calculation snapshots | `feat/trade-republic-csv-shape-validation` | `feat/fifo-normalized-event-bridge` | Consolidation candidate; freeze scope |
+| 16 | FIFO, transfers, evidence and calculation snapshots | `feat/trade-republic-csv-shape-validation` | `feat/fifo-normalized-event-bridge` | Historical source; consolidated into PR #17 |
 
 ## Functional reconciliation
 
@@ -77,12 +77,12 @@ The Neon database is not being reset. A reset would only be considered after a d
 
 A candidate may proceed to review only when all of the following are evidenced:
 
-- [ ] The candidate has one explicit parent baseline and no dependency on the 16 Draft PR branches.
+- [x] The candidate has one explicit parent baseline (`main`) and no dependency on the 16 Draft PR branches.
 - [ ] All required migrations 001–027 are present, ordered and checksum-verifiable.
 - [ ] The canonical documents retain the decisions, limitations and safety boundaries from the historical PRs.
-- [ ] Unit, lint and PostgreSQL integration checks pass on the candidate.
-- [ ] PostgreSQL tests do not depend on data left by another test; the current schema-first workaround is treated as transitional.
-- [ ] FIFO snapshots distinguish allocations, per-operation remaining lots and final remaining lots, or the limitation is explicitly excluded from acceptance.
+- [ ] Unit, lint and PostgreSQL integration checks pass on the candidate after the focused destructive-test remediation.
+- [x] PostgreSQL destructive setup is centralized, guarded and self-contained for the current test set.
+- [x] FIFO snapshots distinguish allocations, per-operation remaining lots and final remaining lots.
 - [ ] Generic persistence limitations are documented and are not represented as completed functionality.
 - [ ] Neon is verified against the candidate without deleting authorized development data.
 - [ ] No external synchronization, tax certification, production deployment or merge is included in the candidate.
