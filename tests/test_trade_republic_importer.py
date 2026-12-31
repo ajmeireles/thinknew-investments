@@ -47,7 +47,7 @@ def test_migration_rows_remain_auditable():
     migration = events[4:6]
 
     assert all(event["event_type"] == "TECHNICAL_MIGRATION" for event in migration)
-    assert [event["quantity"] for event in migration] == [Decimal(-2), Decimal("2")]
+    assert [event["quantity"] for event in migration] == [Decimal(-2), Decimal(2)]
     assert all(event["raw"]["description"] == "" for event in migration)
 
 
