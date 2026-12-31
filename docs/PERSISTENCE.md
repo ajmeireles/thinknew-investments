@@ -15,6 +15,22 @@ For every source document:
 
 The advisory lock closes the race where two workers could both observe no row before either worker commits. It is scoped to the transaction and released automatically on commit or rollback.
 
+## Source provenance
+
+The canonical event does not contain provider-specific business logic, but its
+source document retains searchable provenance:
+
+- source kind, such as BROKER_FILE_CSV, BROKER_API or MANUAL_ENTRY;
+- source system, such as a broker or bank code;
+- original filename and SHA-256 content hash;
+- external source reference or account-independent import reference;
+- operator who entered the data, when applicable;
+- reason for a manual entry or correction, when applicable;
+- original source rows, numeric text and source transaction identifiers.
+
+This lets management and support answer where an event came from without making
+the core calculations depend on the originating provider.
+
 ## Transaction rollback
 
 If any insert or validation step fails before the transaction commits, PostgreSQL rolls back the complete import. No partial source document, event or tax record should remain.
@@ -78,6 +94,7 @@ Original source rows and original numeric text are preserved. Normalized values 
 - repeated import of the same document is idempotent;
 - concurrent import of the same portfolio/document hash is serialized and remains idempotent;
 - a failed transaction must not leave a partial document;
+- source provenance remains queryable without provider-specific core logic;
 - source withholding is stored separately from event net cash;
 - explicit zero withholding remains different from unknown withholding;
 - committed imports can be reversed without deleting evidence;
