@@ -13,6 +13,7 @@ from investment_ledger.importers.trade_republic import parse_csv
 class TradeRepublicAdapter:
     source_code = "trade_republic"
     source_kind = "BROKER_FILE_CSV"
+    adapter_version = "1.0"
 
     def normalize(self, source: str | bytes) -> list[dict]:
         content = (

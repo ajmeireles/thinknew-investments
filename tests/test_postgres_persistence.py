@@ -30,26 +30,18 @@ def test_document_persistence_is_transactional_and_idempotent():
         source_document_id="document-placeholder",
     )
 
+    records[4]["financial_event"]["transfer_lineage_id"] = "migration-001"
+    records[4]["financial_event"]["transfer_role"] = "TRANSFER_OUT"
+    records[5]["financial_event"]["transfer_lineage_id"] = "migration-001"
+    records[5]["financial_event"]["transfer_role"] = "TRANSFER_IN"
+
     with psycopg.connect(database_url, autocommit=True) as connection:
         connection.execute("DROP SCHEMA public CASCADE")
         connection.execute("CREATE SCHEMA public")
-        assert apply_migrations(connection, MIGRATIONS_DIR) == [
-            "001_initial_ledger.sql",
-            "002_allow_event_dependent_quantities.sql",
-            "003_add_document_reversal.sql",
-            "004_add_external_reversal_state.sql",
-            "005_add_reversal_request_origin.sql",
-            "006_add_source_provenance.sql",
-            "007_add_temporal_provenance.sql",
-            "008_add_fx_rate_provenance.sql",
-            "009_validate_fx_context.sql",
-            "010_add_tenant_display_preferences.sql",
-            "011_add_event_timestamp.sql",
-            "012_enforce_currency_code_format.sql",
-            "013_validate_original_amount_context.sql",
-            "014_add_global_tax_subject_model.sql",
-            "015_enforce_tenant_isolation.sql",
-        ]
+        expected_migrations = sorted(
+            migration.name for migration in MIGRATIONS_DIR.glob("*.sql")
+        )
+        assert apply_migrations(connection, MIGRATIONS_DIR) == expected_migrations
 
         tenant_id = connection.execute(
             """
@@ -67,18 +59,176 @@ def test_document_persistence_is_transactional_and_idempotent():
             """,
             ("TEST", "Test broker"),
         ).fetchone()[0]
+        subject_id = connection.execute(
+            """
+            INSERT INTO tax_subjects (tenant_id, subject_type, legal_name)
+            VALUES (%s, %s, %s)
+            RETURNING id
+            """,
+            (tenant_id, "INDIVIDUAL", "Test person"),
+        ).fetchone()[0]
+        financial_account_id = connection.execute(
+            """
+            INSERT INTO financial_accounts
+                (
+                    tenant_id, subject_id, broker_id, account_type,
+                    account_jurisdiction, external_account_id
+                )
+            VALUES (%s, %s, %s, %s, %s, %s)
+            RETURNING id
+            """,
+            (
+                tenant_id,
+                subject_id,
+                broker_id,
+                "TAXABLE_BROKERAGE",
+                "PT",
+                "account-001",
+            ),
+        ).fetchone()[0]
+        second_tenant_id = connection.execute(
+            """
+            INSERT INTO tenants (name, tax_residence_country)
+            VALUES (%s, %s)
+            RETURNING id
+            """,
+            ("Second tenant", "PT"),
+        ).fetchone()[0]
+        second_subject_id = connection.execute(
+            """
+            INSERT INTO tax_subjects (tenant_id, subject_type, legal_name)
+            VALUES (%s, %s, %s)
+            RETURNING id
+            """,
+            (second_tenant_id, "INDIVIDUAL", "Second person"),
+        ).fetchone()[0]
+        second_account_id = connection.execute(
+            """
+            INSERT INTO financial_accounts
+                (
+                    tenant_id, subject_id, broker_id, account_type,
+                    account_jurisdiction, external_account_id
+                )
+            VALUES (%s, %s, %s, %s, %s, %s)
+            RETURNING id
+            """,
+            (
+                second_tenant_id,
+                second_subject_id,
+                broker_id,
+                "TAXABLE_BROKERAGE",
+                "PT",
+                "account-001",
+            ),
+        ).fetchone()[0]
+        assert second_account_id is not None
+
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            connection.execute(
+                """
+                INSERT INTO financial_accounts
+                    (
+                        tenant_id, subject_id, broker_id, account_type,
+                        account_jurisdiction, external_account_id
+                    )
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    tenant_id,
+                    subject_id,
+                    broker_id,
+                    "TAXABLE_BROKERAGE",
+                    "PT",
+                    "account-001",
+                ),
+            )
+
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                """
+                INSERT INTO portfolios
+                    (
+                        tenant_id, broker_id, external_account_id,
+                        display_name, base_currency, financial_account_id
+                    )
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    tenant_id,
+                    broker_id,
+                    "incomplete-subject",
+                    "Incomplete subject",
+                    "EUR",
+                    financial_account_id,
+                ),
+            )
+
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                """
+                INSERT INTO portfolios
+                    (
+                        tenant_id, broker_id, external_account_id,
+                        display_name, base_currency, subject_id
+                    )
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    tenant_id,
+                    broker_id,
+                    "incomplete-account",
+                    "Incomplete account",
+                    "EUR",
+                    subject_id,
+                ),
+            )
+
+        with pytest.raises(psycopg.errors.ForeignKeyViolation):
+            connection.execute(
+                """
+                INSERT INTO portfolios
+                    (
+                        tenant_id, broker_id, external_account_id, display_name,
+                        base_currency, subject_id, financial_account_id
+                    )
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    tenant_id,
+                    broker_id,
+                    "cross-tenant-ownership",
+                    "Cross tenant ownership",
+                    "EUR",
+                    second_subject_id,
+                    second_account_id,
+                ),
+            )
+
         portfolio_id = connection.execute(
             """
             INSERT INTO portfolios
-                (tenant_id, broker_id, external_account_id, display_name, base_currency)
-            VALUES (%s, %s, %s, %s, %s)
+                (
+                    tenant_id, broker_id, external_account_id, display_name,
+                    base_currency, subject_id, financial_account_id
+                )
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
             RETURNING id
             """,
-            (tenant_id, broker_id, "account-001", "Test portfolio", "EUR"),
+            (
+                tenant_id,
+                broker_id,
+                "account-001",
+                "Test portfolio",
+                "EUR",
+                subject_id,
+                financial_account_id,
+            ),
         ).fetchone()[0]
 
         first = persist_document(
             connection,
+            tenant_id=str(tenant_id),
+
             portfolio_id=str(portfolio_id),
             source_format="trade_republic_csv",
             source_filename="fixture.csv",
@@ -93,6 +243,8 @@ def test_document_persistence_is_transactional_and_idempotent():
         )
         second = persist_document(
             connection,
+            tenant_id=str(tenant_id),
+
             portfolio_id=str(portfolio_id),
             source_format="trade_republic_csv",
             source_filename="fixture.csv",
@@ -104,6 +256,19 @@ def test_document_persistence_is_transactional_and_idempotent():
         assert first["event_count"] == 10
         assert second["inserted"] is False
         assert second["source_document_id"] == first["source_document_id"]
+        assert connection.execute(
+            """
+            SELECT source_transaction_id, transfer_lineage_id, transfer_role
+            FROM financial_events
+            WHERE source_transaction_id IN (%s, %s)
+            ORDER BY source_transaction_id
+            """,
+            ("migration-001-in", "migration-001-out"),
+        ).fetchall() == [
+            ("migration-001-in", "migration-001", "TRANSFER_IN"),
+            ("migration-001-out", "migration-001", "TRANSFER_OUT"),
+        ]
+
         assert connection.execute(
             """
             SELECT source_kind, source_system, source_reference,
@@ -171,6 +336,8 @@ def test_document_persistence_is_transactional_and_idempotent():
             with psycopg.connect(database_url, autocommit=True) as worker_connection:
                 return persist_document(
                     worker_connection,
+                    tenant_id=str(tenant_id),
+
                     portfolio_id=str(portfolio_id),
                     source_format="trade_republic_csv",
                     source_filename="concurrent-fixture.csv",

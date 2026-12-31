@@ -29,6 +29,18 @@ def test_trade_republic_fixture_is_normalized():
         "OTHER_INCOME",
         "CASH_TRANSFER_IN",
     ]
+    assert [event["source_transaction_id"] for event in events] == [
+        "buy-001",
+        "deposit-001",
+        "dividend-001",
+        "interest-001",
+        "migration-001-out",
+        "migration-001-in",
+        "sell-001",
+        "withdrawal-001",
+        "referral-001",
+        "transfer-001",
+    ]
 
 
 def test_trade_republic_signs_and_tax_status_are_preserved():
@@ -46,6 +58,11 @@ def test_trade_republic_signs_and_tax_status_are_preserved():
     assert dividend["tax_status"] == "CONFIRMED_WITHHOLDING"
 
     assert interest["tax_status"] == "CONFIRMED_ZERO"
+
+    referral = events[8]
+    assert referral["source_type"] == "REFERRAL"
+    assert referral["event_type"] == "OTHER_INCOME"
+    assert referral["event_subtype"] == "REFERRAL_BONUS"
 
 
 def test_migration_rows_remain_auditable():
@@ -173,3 +190,44 @@ def test_numeric_fidelity_rejects_unexpected_normalization_change() -> None:
             {"net_amount": Decimal("-10.01")},
             "BUY",
         )
+
+
+def test_duplicate_transaction_id_is_rejected() -> None:
+    lines = FIXTURE.read_text().splitlines()
+    duplicate_content = "\n".join([lines[0], lines[1], lines[1]]) + "\n"
+
+    with pytest.raises(ValueError, match="Duplicate transaction_id"):
+        parse_csv(duplicate_content)
+
+
+def test_missing_transaction_id_is_preserved() -> None:
+    lines = FIXTURE.read_text().splitlines()
+    fields = lines[0].split(",")
+    values = lines[1].split(",")
+    values[fields.index("transaction_id")] = ""
+    source_content = "\n".join([lines[0], ",".join(values)]) + "\n"
+
+    events = parse_csv(source_content)
+
+    assert events[0]["source_transaction_id"] == ""
+
+
+def test_extra_csv_columns_are_rejected() -> None:
+    lines = FIXTURE.read_text().splitlines()
+    malformed_content = "\n".join(
+        [lines[0], lines[1] + ",unexpected-extra-value"]
+    ) + "\n"
+
+    with pytest.raises(ValueError, match="Unexpected extra CSV columns"):
+        parse_csv(malformed_content)
+
+
+def test_missing_required_csv_value_is_rejected() -> None:
+    lines = FIXTURE.read_text().splitlines()
+    values_without_transaction_id = lines[1].split(",")[:-1]
+    malformed_content = "\n".join(
+        [lines[0], ",".join(values_without_transaction_id)]
+    ) + "\n"
+
+    with pytest.raises(ValueError, match="Missing required CSV values"):
+        parse_csv(malformed_content)

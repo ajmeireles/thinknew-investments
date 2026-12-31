@@ -11,6 +11,11 @@ from typing import Any
 from investment_ledger.currency import normalize_currency_code
 
 
+EVENT_SUBTYPE_MAP = {
+    "REFERRAL": "REFERRAL_BONUS",
+    "INTEREST_PAYMENT": "CASH_BALANCE_INTEREST",
+}
+
 EVENT_MAP = {
     "BUY": "BUY",
     "SELL": "SELL",
@@ -55,6 +60,19 @@ def _withholding(value: str | None) -> Decimal | None:
 
 def _event_type(row: dict[str, str]) -> str:
     return EVENT_MAP.get(row.get("type", ""), "UNKNOWN")
+
+
+def _transfer_fields(row: dict[str, str]) -> tuple[str | None, str | None]:
+    """Preserve explicit transfer lineage fields when the export provides them."""
+    lineage_id = (row.get("transfer_lineage_id") or "").strip() or None
+    role = (row.get("transfer_role") or "").strip() or None
+    if (lineage_id is None) != (role is None):
+        raise ValueError(
+            "transfer_lineage_id and transfer_role must be provided together"
+        )
+    if role not in {None, "TRANSFER_OUT", "TRANSFER_IN"}:
+        raise ValueError(f"Unsupported transfer_role: {role!r}")
+    return lineage_id, role
 
 
 def _raw_numeric_fields(row: dict[str, str]) -> dict[str, str]:
@@ -140,12 +158,16 @@ def normalize_row(row: dict[str, str]) -> dict[str, Any]:
     event_type = _event_type(row)
     net_amount = _decimal(row.get("amount"))
     source_tax = _withholding(row.get("tax"))
+    transfer_lineage_id, transfer_role = _transfer_fields(row)
 
     result: dict[str, Any] = {
         "source_transaction_id": row.get("transaction_id"),
         "source_type": source_type,
         "source_category": row.get("category") or None,
         "event_type": event_type,
+        "event_subtype": EVENT_SUBTYPE_MAP.get(source_type),
+        "transfer_lineage_id": transfer_lineage_id,
+        "transfer_role": transfer_role,
         "date": row.get("date") or None,
         "event_timestamp": _event_timestamp(row),
         "currency": normalize_currency_code(row.get("currency")),
@@ -193,4 +215,32 @@ def parse_csv(content: str) -> list[dict[str, Any]]:
     reader = csv.DictReader(io.StringIO(content))
     if reader.fieldnames is None:
         raise ValueError("Trade Republic CSV has no header")
-    return [normalize_row(row) for row in reader]
+
+    events: list[dict[str, Any]] = []
+    seen_transaction_ids: dict[str, int] = {}
+    for row_number, row in enumerate(reader, start=2):
+        if None in row:
+            raise ValueError(
+                f"Unexpected extra CSV columns at Trade Republic row {row_number}"
+            )
+        missing_required = [
+            field for field in REQUIRED_COLUMNS if row.get(field) is None
+        ]
+        if missing_required:
+            raise ValueError(
+                f"Missing required CSV values at Trade Republic row "
+                f"{row_number}: {sorted(missing_required)}"
+            )
+
+        transaction_id = (row.get("transaction_id") or "").strip()
+        if transaction_id:
+            previous_row = seen_transaction_ids.get(transaction_id)
+            if previous_row is not None:
+                raise ValueError(
+                    f"Duplicate transaction_id {transaction_id!r} at CSV rows "
+                    f"{previous_row} and {row_number}"
+                )
+            seen_transaction_ids[transaction_id] = row_number
+        events.append(normalize_row(row))
+
+    return events

@@ -48,8 +48,6 @@ jobs:
       - name: Install package and test dependencies
         run: python -m pip install -e ".[dev]"
       - name: Run PostgreSQL integration tests
-        run: >-
-          pytest
-          tests/test_postgres_schema.py
-          tests/test_postgres_persistence.py
-          tests/test_import_service.py
+        run: |
+          postgres_tests=$(find tests -maxdepth 1 -type f -name 'test_postgres_*.py' ! -name 'test_postgres_schema.py' | sort)
+          pytest tests/test_postgres_schema.py $postgres_tests tests/test_import_service.py

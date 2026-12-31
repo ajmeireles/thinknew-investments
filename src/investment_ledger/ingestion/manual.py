@@ -41,6 +41,7 @@ def _required(entry: Mapping[str, Any], field: str) -> Any:
 class ManualEntryAdapter:
     source_code = "manual"
     source_kind = "MANUAL_ENTRY"
+    adapter_version = "1.0"
 
     def __init__(self, *, number_format: NumberFormatProfile = PT_PORTUGAL):
         self.number_format = number_format
