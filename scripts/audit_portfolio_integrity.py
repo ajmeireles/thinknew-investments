@@ -17,6 +17,17 @@ def _json_value(value: Any) -> Any:
 
 def main() -> int:
     with open_connection() as connection:
+        role = connection.execute(
+            """
+            SELECT rolbypassrls
+            FROM pg_roles
+            WHERE rolname = current_user
+            """
+        ).fetchone()
+        if role is None or not role[0]:
+            raise RuntimeError(
+                "portfolio audit requires a privileged read-only role with BYPASSRLS"
+            )
         findings = audit_portfolio_integrity(connection)
 
     payload = [
