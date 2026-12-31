@@ -1,0 +1,38 @@
+from decimal import Decimal
+from pathlib import Path
+
+from investment_ledger.importers.trade_republic import parse_csv
+from investment_ledger.reconciliation import summarize_events
+
+
+FIXTURE = Path(__file__).parent / "fixtures" / "trade_republic_minimal.csv"
+
+
+def test_reconciliation_summary_preserves_event_categories_and_totals():
+    events = parse_csv(FIXTURE.read_text())
+    summary = summarize_events(events)
+
+    assert summary["event_count"] == 10
+    assert summary["event_type_counts"] == {
+        "BUY": 1,
+        "CASH_DEPOSIT": 1,
+        "CASH_TRANSFER_IN": 1,
+        "CASH_WITHDRAWAL": 1,
+        "DIVIDEND": 1,
+        "INTEREST": 1,
+        "OTHER_INCOME": 1,
+        "SELL": 1,
+        "TECHNICAL_MIGRATION": 2,
+    }
+    assert summary["tax_status_counts"] == {
+        "CONFIRMED_WITHHOLDING": 1,
+        "CONFIRMED_ZERO": 1,
+        "UNKNOWN": 8,
+    }
+    assert summary["technical_migration_count"] == 2
+    assert summary["totals"] == {
+        "gross_amount": Decimal(10),
+        "net_amount": Decimal("616.39"),
+        "fee_amount": Decimal(2),
+        "source_withholding_amount": Decimal("2.86"),
+    }
