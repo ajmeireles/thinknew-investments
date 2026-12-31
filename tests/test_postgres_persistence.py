@@ -1,0 +1,97 @@
+import os
+from pathlib import Path
+
+import pytest
+
+from investment_ledger.importers.trade_republic import parse_csv
+from investment_ledger.ledger_records import build_ledger_records
+from investment_ledger.persistence import persist_document
+
+
+psycopg = pytest.importorskip("psycopg")
+
+FIXTURE = Path(__file__).parent / "fixtures" / "trade_republic_minimal.csv"
+MIGRATION = Path(__file__).parents[1] / "db" / "migrations" / "001_initial_ledger.sql"
+
+
+def test_document_persistence_is_transactional_and_idempotent():
+    database_url = os.getenv("TEST_DATABASE_URL")
+    if not database_url:
+        pytest.skip("TEST_DATABASE_URL is not configured")
+
+    source_content = FIXTURE.read_bytes()
+    events = parse_csv(source_content.decode())
+    records = build_ledger_records(
+        events,
+        portfolio_id="portfolio-001",
+        source_document_id="document-placeholder",
+    )
+
+    with psycopg.connect(database_url, autocommit=True) as connection:
+        connection.execute("DROP SCHEMA public CASCADE")
+        connection.execute("CREATE SCHEMA public")
+        connection.execute(MIGRATION.read_text())
+
+        tenant_id = connection.execute(
+            """
+            INSERT INTO tenants (name, tax_residence_country)
+            VALUES (%s, %s)
+            RETURNING id
+            """,
+            ("Test tenant", "PT"),
+        ).fetchone()[0]
+        broker_id = connection.execute(
+            """
+            INSERT INTO brokers (provider_code, display_name)
+            VALUES (%s, %s)
+            RETURNING id
+            """,
+            ("TEST", "Test broker"),
+        ).fetchone()[0]
+        portfolio_id = connection.execute(
+            """
+            INSERT INTO portfolios
+                (tenant_id, broker_id, external_account_id, display_name, base_currency)
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING id
+            """,
+            (tenant_id, broker_id, "account-001", "Test portfolio", "EUR"),
+        ).fetchone()[0]
+
+        first = persist_document(
+            connection,
+            portfolio_id=str(portfolio_id),
+            source_format="trade_republic_csv",
+            source_filename="fixture.csv",
+            source_content=source_content,
+            records=records,
+        )
+        second = persist_document(
+            connection,
+            portfolio_id=str(portfolio_id),
+            source_format="trade_republic_csv",
+            source_filename="fixture.csv",
+            source_content=source_content,
+            records=records,
+        )
+
+        assert first["inserted"] is True
+        assert first["event_count"] == 10
+        assert second["inserted"] is False
+        assert second["source_document_id"] == first["source_document_id"]
+
+        counts = {
+            table: connection.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+            for table in (
+                "source_documents",
+                "source_records",
+                "financial_events",
+                "tax_records",
+            )
+        }
+        assert counts == {
+            "source_documents": 1,
+            "source_records": 10,
+            "financial_events": 10,
+            "tax_records": 3,
+        }
