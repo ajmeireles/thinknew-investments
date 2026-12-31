@@ -1,6 +1,7 @@
+from decimal import Decimal
 from pathlib import Path
 
-from investment_ledger.importers.trade_republic import parse_csv
+from investment_ledger.importers.trade_republic import normalize_row, parse_csv
 
 
 FIXTURE = Path(__file__).parent / "fixtures" / "trade_republic_minimal.csv"
@@ -28,14 +29,14 @@ def test_trade_republic_signs_and_tax_status_are_preserved():
     events = parse_csv(FIXTURE.read_text())
 
     buy, _, dividend, interest, *_ = events
-    assert buy["quantity"] == 2
-    assert buy["net_amount"] == -201
-    assert buy["fee_amount"] == 1
+    assert buy["quantity"] == Decimal("2")
+    assert buy["net_amount"] == Decimal("-201")
+    assert buy["fee_amount"] == Decimal("1")
 
     assert dividend["quantity"] is None
-    assert dividend["net_amount"] == 7.14
-    assert dividend["source_withholding_amount"] == 2.86
-    assert dividend["gross_amount"] == 10
+    assert dividend["net_amount"] == Decimal("7.14")
+    assert dividend["source_withholding_amount"] == Decimal("2.86")
+    assert dividend["gross_amount"] == Decimal("10")
     assert dividend["tax_status"] == "CONFIRMED_WITHHOLDING"
 
     assert interest["tax_status"] == "CONFIRMED_ZERO"
@@ -46,5 +47,25 @@ def test_migration_rows_remain_auditable():
     migration = events[4:6]
 
     assert all(event["event_type"] == "TECHNICAL_MIGRATION" for event in migration)
-    assert [event["quantity"] for event in migration] == [-2, 2]
+    assert [event["quantity"] for event in migration] == [Decimal("-2"), Decimal("2")]
     assert all(event["raw"]["description"] == "" for event in migration)
+
+
+def test_decimal_precision_is_preserved():
+    row = {
+        "date": "2026-01-01",
+        "type": "BUY",
+        "amount": "-0.000000000000000123",
+        "currency": "EUR",
+        "transaction_id": "precision-001",
+        "shares": "0.000000123456789012",
+        "price": "0.000000987654321098",
+        "fee": "",
+        "tax": "",
+    }
+
+    event = normalize_row(row)
+
+    assert event["quantity"] == Decimal("0.000000123456789012")
+    assert event["unit_price"] == Decimal("0.000000987654321098")
+    assert event["net_amount"] == Decimal("-0.000000000000000123")
