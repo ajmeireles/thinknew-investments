@@ -90,6 +90,7 @@ def test_trade_republic_import_service_persists_fixture():
 
         result = import_trade_republic(
             connection,
+            tenant_id=str(tenant_id),
             portfolio_id=str(portfolio_id),
             source_content=FIXTURE.read_bytes(),
             source_filename=FIXTURE.name,
