@@ -45,6 +45,9 @@ def ingest_source(
         entered_by=provenance.get("entered_by"),
         entry_reason=provenance.get("entry_reason"),
         source_reference=provenance.get("source_reference"),
+        source_locale=provenance.get("source_locale"),
+        source_timezone=provenance.get("source_timezone"),
+        source_calendar=provenance.get("source_calendar", "gregorian"),
     )
     return {
         **result,
