@@ -3,10 +3,13 @@ from pathlib import Path
 
 import pytest
 
+from investment_ledger.migrations import apply_migrations
+
+
 psycopg = pytest.importorskip("psycopg")
 
 
-MIGRATION = Path(__file__).parents[1] / "db" / "migrations" / "001_initial_ledger.sql"
+MIGRATIONS_DIR = Path(__file__).parents[1] / "db" / "migrations"
 
 
 def test_initial_schema_executes_in_postgresql():
@@ -15,7 +18,14 @@ def test_initial_schema_executes_in_postgresql():
         pytest.skip("TEST_DATABASE_URL is not configured")
 
     with psycopg.connect(database_url, autocommit=True) as connection:
-        connection.execute(MIGRATION.read_text())
+        first_run = apply_migrations(connection, MIGRATIONS_DIR)
+        second_run = apply_migrations(connection, MIGRATIONS_DIR)
+
+        assert first_run == ["001_initial_ledger.sql"]
+        assert second_run == []
+        assert connection.execute(
+            "SELECT count(*) FROM schema_migrations"
+        ).fetchone() == (1,)
 
         table_names = {
             row[0]
