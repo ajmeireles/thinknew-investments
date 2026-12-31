@@ -86,3 +86,8 @@ raw source record. If the source does not provide either value, the fields remai
 
 
 Currency codes are normalized and validated by the source adapter before records reach the provider-independent core. The raw source row remains unchanged, so normalization never removes the evidence needed for reconciliation.
+
+
+### Numeric fidelity
+
+The Trade Republic adapter compares each normalized decimal with its source text before emitting the canonical event. Direct fields must remain exactly equal as `Decimal` values; only documented absolute-value transformations for taxes and fees are allowed. Dividend/interest share counts remain source metadata and are not converted into holdings.
