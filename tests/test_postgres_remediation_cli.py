@@ -114,11 +114,7 @@ def isolated_database():
                 temporary_name,
                 isolated.roles,
             )
-            if errors:
-                pytest.fail(
-                    "PostgreSQL remediation test cleanup failed: "
-                    + "; ".join(errors)
-                )
+            _fail_if_cleanup_errors(errors)
 
 
 def _create_role(connection, name: str, bypass_rls: bool) -> None:
@@ -229,6 +225,20 @@ def test_cleanup_attempts_all_resources_after_partial_failure(monkeypatch):
     assert len(admin.calls) == 5
 
 
+
+def _fail_if_cleanup_errors(errors: list[str]) -> None:
+    if errors:
+        pytest.fail(
+            "PostgreSQL remediation test cleanup failed: "
+            + "; ".join(errors)
+        )
+
+
+def test_cleanup_failure_is_reported_as_test_failure():
+    with pytest.raises(BaseException, match="cleanup failed"):
+        _fail_if_cleanup_errors(["DROP ROLE role_a: synthetic failure"])
+
+
 def test_role_url_preserves_connection_parameters():
     source = (
         "postgresql://source:source-password@db.example:5432/investments"
@@ -241,6 +251,22 @@ def test_role_url_preserves_connection_parameters():
     assert result.endswith(
         "/investments?sslmode=require&connect_timeout=3"
     )
+
+
+def test_role_url_preserves_scheme_fragment_and_ipv6_authority():
+    source = (
+        "postgresql://source:source-password@[2001:db8::1]:5432/investments"
+        "?sslmode=require#connection-fragment"
+    )
+
+    result = _role_url(source, "audit")
+
+    parsed = urlsplit(result)
+    assert parsed.scheme == "postgresql"
+    assert parsed.hostname == "2001:db8::1"
+    assert parsed.port == 5432
+    assert parsed.fragment == "connection-fragment"
+    assert parsed.query == "sslmode=require"
 
 
 def test_cli_exercises_isolated_database_and_roles_end_to_end(isolated_database):
