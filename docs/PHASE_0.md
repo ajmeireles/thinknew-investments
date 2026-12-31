@@ -30,7 +30,7 @@ This increment covers the statement categories observed in the first source samp
 
 ## Current implementation status
 
-The repository currently contains the contract and documentation only. The Trade Republic parser, database migrations, and real-data ingestion remain the next implementation increment.
+The Trade Republic CSV parser and anonymized fixture are now implemented and covered by CI. Database migrations, real-data ingestion, and reconciliation calculations remain the next increments.
 
 ## First test cases
 
