@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from typing import Any
 
-from investment_ledger.database import open_connection
+from investment_ledger.database import open_connection, set_read_only_transaction
 from investment_ledger.portfolio_remediation import (
-    PortfolioRemediation,
+    parse_remediation_payload,
     validate_portfolio_remediations,
 )
 
@@ -19,14 +20,13 @@ def _json_value(value: Any) -> Any:
     return str(value)
 
 
-def _load_remediations(path: str) -> list[PortfolioRemediation]:
-    with open(path, encoding="utf-8") as handle:
-        payload = json.load(handle)
-
-    if not isinstance(payload, list):
-        raise TypeError("remediation file must contain a JSON array")
-
-    return [PortfolioRemediation(**item) for item in payload]
+def _load_remediations(path: str):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            payload = json.load(handle)
+        return parse_remediation_payload(payload)
+    except (OSError, TypeError, ValueError) as exc:
+        raise ValueError(f"invalid remediation input: {exc}") from exc
 
 
 def main() -> int:
@@ -34,8 +34,18 @@ def main() -> int:
     parser.add_argument("path", help="JSON file containing explicit remediation mappings")
     args = parser.parse_args()
 
-    remediations = _load_remediations(args.path)
+    try:
+        remediations = _load_remediations(args.path)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+
     with open_connection() as connection:
+        set_read_only_transaction(connection)
+        mode = connection.execute("SHOW transaction_read_only").fetchone()
+        if mode is None or str(mode[0]).lower() != "on":
+            raise RuntimeError("remediation validation could not establish a read-only transaction")
+
         role = connection.execute(
             """
             SELECT rolbypassrls
@@ -58,7 +68,7 @@ def main() -> int:
         for result in results
     ]
     print(json.dumps(output, ensure_ascii=False, indent=2))
-    return 0 if output and all(item["status"] == "READY" for item in output) else 2
+    return 0 if all(item["status"] == "READY" for item in output) else 2
 
 
 if __name__ == "__main__":
