@@ -73,3 +73,29 @@ def test_manual_entry_rejects_unknown_event_type():
                 "currency": "EUR",
             }
         )
+
+
+def test_manual_entry_rejects_invalid_currency() -> None:
+    with pytest.raises(ValueError, match="currency"):
+        ManualEntryAdapter().normalize(
+            {
+                "entry_id": "manual-004",
+                "event_type": "CASH_DEPOSIT",
+                "date": "2026-12-10",
+                "currency": "EURO",
+            }
+        )
+
+
+def test_manual_entry_requires_complete_fx_context() -> None:
+    with pytest.raises(ValueError, match="original_amount"):
+        ManualEntryAdapter().normalize(
+            {
+                "entry_id": "manual-005",
+                "event_type": "CASH_DEPOSIT",
+                "date": "2026-12-10",
+                "currency": "EUR",
+                "original_currency": "USD",
+                "fx_rate": "0.9",
+            }
+        )
