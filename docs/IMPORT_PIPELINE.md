@@ -75,3 +75,11 @@ No external upload is permitted until:
 2. cash and quantity reconciliation is reviewed;
 3. tax ambiguities are recorded;
 4. a small controlled Stock Events test is approved.
+
+
+### FX evidence rule
+
+If a source export contains an FX rate or an explicit FX date/timestamp, the adapter
+must map it to `fx_rate` and `fx_rate_timestamp` and retain the original text in the
+raw source record. If the source does not provide either value, the fields remain
+`NULL`; the importer must not infer a rate or use the event date as an FX date.
