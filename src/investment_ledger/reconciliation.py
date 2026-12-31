@@ -31,36 +31,6 @@ def summarize_events(events: list[dict[str, Any]]) -> dict[str, Any]:
             value = event.get(field)
             if value is not None:
                 totals[field] += value
-
-    balance_checks = {}
-    for currency in sorted(
-        set(cash_by_currency) | set(opening_cash) | set(closing_cash)
-    ):
-        movement = cash_by_currency.get(currency, Decimal(0))
-        opening = opening_cash.get(currency)
-        closing = closing_cash.get(currency)
-        expected = opening + movement if opening is not None else None
-        difference = (
-            closing - expected
-            if closing is not None and expected is not None
-            else None
-        )
-        status = (
-            "MATCH"
-            if difference == Decimal(0)
-            else "MISMATCH"
-            if difference is not None
-            else "NOT_AVAILABLE"
-        )
-        balance_checks[currency] = {
-            "opening": opening,
-            "movement": movement,
-            "expected_closing": expected,
-            "actual_closing": closing,
-            "difference": difference,
-            "status": status,
-        }
-
     return {
         "event_count": len(events),
         "event_type_counts": dict(sorted(event_types.items())),
@@ -125,6 +95,36 @@ def reconcile_events(
             and event.get("tax_status", "UNKNOWN") == "UNKNOWN"
         ):
             unknown_tax_events += 1
+
+
+    balance_checks = {}
+    for currency in sorted(
+        set(cash_by_currency) | set(opening_cash) | set(closing_cash)
+    ):
+        movement = cash_by_currency.get(currency, Decimal(0))
+        opening = opening_cash.get(currency)
+        closing = closing_cash.get(currency)
+        expected = opening + movement if opening is not None else None
+        difference = (
+            closing - expected
+            if closing is not None and expected is not None
+            else None
+        )
+        status = (
+            "MATCH"
+            if difference == Decimal(0)
+            else "MISMATCH"
+            if difference is not None
+            else "NOT_AVAILABLE"
+        )
+        balance_checks[currency] = {
+            "opening": opening,
+            "movement": movement,
+            "expected_closing": expected,
+            "actual_closing": closing,
+            "difference": difference,
+            "status": status,
+        }
 
     return {
         "event_count": len(events),
