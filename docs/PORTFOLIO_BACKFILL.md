@@ -3,13 +3,14 @@
 Migration 016 blocks new incomplete portfolios but deliberately leaves the
 constraint NOT VALID so that historical rows can be reviewed safely.
 
-## Read-only audit
+## Step 1: read-only audit
 
 Run:
 
     python scripts/audit_portfolio_integrity.py
 
-The command only executes read-only queries and requires a dedicated privileged audit role with BYPASSRLS. It must not use the normal application role. It returns findings such as:
+The command only executes read-only queries and requires a dedicated privileged
+audit role with BYPASSRLS. It must not use the normal application role. It returns findings such as:
 
 - MISSING_SUBJECT;
 - INVALID_SUBJECT;
@@ -21,21 +22,50 @@ The command only executes read-only queries and requires a dedicated privileged 
 
 The command does not modify data and must be run before any remediation.
 
-## Remediation rule
+## Step 2: explicit remediation dry-run
 
-There is no automatic backfill by inference. Each finding must be resolved from
-the source evidence or an explicit Product Owner/accounting decision:
+Create a private JSON file outside the public repository. Do not put personal
+financial data or identifiers in GitHub. Each item must contain:
 
-1. identify the correct tax subject and financial account;
-2. confirm that both belong to the portfolio tenant;
-3. record the evidence and operator/reason;
-4. update the legacy portfolio in a reviewed transaction;
-5. rerun the read-only audit.
+    [
+      {
+        "portfolio_id": "portfolio-id",
+        "tenant_id": "tenant-id",
+        "subject_id": "subject-id",
+        "financial_account_id": "account-id",
+        "evidence": "source document reference",
+        "reason": "review decision"
+      }
+    ]
 
-A portfolio with ambiguous ownership must remain blocked for calculations and
-must not be silently assigned to an account.
+Validate the proposed mappings:
 
-## Final validation
+    python scripts/validate_portfolio_remediations.py /private/path/remediations.json
+
+The command performs only SELECT queries and requires the same dedicated
+privileged read-only role with BYPASSRLS. Exit code 0 means every mapping is
+READY. Exit code 2 means at least one mapping is BLOCKED and no write operation
+is permitted.
+
+The validator blocks missing values, duplicate portfolio mappings, unknown
+portfolios, cross-tenant references, and subject/account mismatches. A READY
+result is a validation result, not an authorization to write.
+
+## Step 3: reviewed remediation
+
+There is no automatic backfill by inference. After a successful dry-run, a
+separate reviewed operation must:
+
+1. obtain explicit Product Owner/accounting approval;
+2. execute only the approved mappings in a transaction;
+3. record operator, evidence, reason and timestamp;
+4. rerun the read-only audit;
+5. roll back if any post-write invariant fails.
+
+A portfolio with ambiguous ownership remains blocked for calculations and must
+not be silently assigned to an account.
+
+## Step 4: final validation
 
 Only when the audit returns an empty list:
 
