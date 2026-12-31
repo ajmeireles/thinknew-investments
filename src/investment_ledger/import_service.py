@@ -21,18 +21,13 @@ def import_trade_republic(
     closing_cash_by_currency: Mapping[str, Decimal] | None = None,
 ) -> dict[str, Any]:
     """Normalize and persist one Trade Republic CSV document."""
-    content = (
-        source_content.decode("utf-8-sig")
-        if isinstance(source_content, bytes)
-        else source_content
-    )
     return ingest_source(
         connection,
         tenant_id=tenant_id,
         adapter=TradeRepublicAdapter(),
         portfolio_id=portfolio_id,
         source_content=source_content,
-        source_value=content,
+        source_value=source_content,
         source_filename=source_filename,
         opening_cash_by_currency=opening_cash_by_currency,
         closing_cash_by_currency=closing_cash_by_currency,
