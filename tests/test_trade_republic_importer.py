@@ -210,3 +210,24 @@ def test_missing_transaction_id_is_preserved() -> None:
     events = parse_csv(source_content)
 
     assert events[0]["source_transaction_id"] == ""
+
+
+def test_extra_csv_columns_are_rejected() -> None:
+    lines = FIXTURE.read_text().splitlines()
+    malformed_content = "\n".join(
+        [lines[0], lines[1] + ",unexpected-extra-value"]
+    ) + "\n"
+
+    with pytest.raises(ValueError, match="Unexpected extra CSV columns"):
+        parse_csv(malformed_content)
+
+
+def test_missing_required_csv_value_is_rejected() -> None:
+    lines = FIXTURE.read_text().splitlines()
+    values_without_transaction_id = lines[1].split(",")[:-1]
+    malformed_content = "\n".join(
+        [lines[0], ",".join(values_without_transaction_id)]
+    ) + "\n"
+
+    with pytest.raises(ValueError, match="Missing required CSV values"):
+        parse_csv(malformed_content)
