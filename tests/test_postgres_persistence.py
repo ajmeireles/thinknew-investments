@@ -45,6 +45,7 @@ def test_document_persistence_is_transactional_and_idempotent():
             "009_validate_fx_context.sql",
             "010_add_tenant_display_preferences.sql",
             "011_add_event_timestamp.sql",
+            "012_enforce_currency_code_format.sql",
         ]
 
         tenant_id = connection.execute(
