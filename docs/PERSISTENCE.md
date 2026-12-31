@@ -138,3 +138,6 @@ The client's display currency is a presentation preference. Changing it must not
 rewrite historical event amounts or source-document provenance. Currency conversion,
 valuation and foreign-exchange gain/loss calculations are separate domain operations
 and require an explicit rate source and valuation timestamp.
+
+
+When an event includes `fx_rate`, the optional `fx_rate_source` and `fx_rate_timestamp` fields identify where and when that rate was obtained. A future valuation service may require these fields; ingestion itself does not fetch or invent rates.
