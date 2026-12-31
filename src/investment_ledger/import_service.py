@@ -7,6 +7,7 @@ from typing import Any
 from investment_ledger.importers.trade_republic import parse_csv
 from investment_ledger.ledger_records import build_ledger_records
 from investment_ledger.persistence import persist_document
+from investment_ledger.reconciliation import summarize_events
 
 
 def import_trade_republic(
@@ -39,4 +40,5 @@ def import_trade_republic(
     return {
         **result,
         "normalized_event_count": len(events),
+        "reconciliation": summarize_events(events),
     }
