@@ -49,6 +49,7 @@ def test_document_persistence_is_transactional_and_idempotent():
             "013_validate_original_amount_context.sql",
             "014_add_global_tax_subject_model.sql",
             "015_enforce_tenant_isolation.sql",
+            "016_harden_tenant_account_and_portfolio_integrity.sql",
         ]
 
         tenant_id = connection.execute(
@@ -67,14 +68,52 @@ def test_document_persistence_is_transactional_and_idempotent():
             """,
             ("TEST", "Test broker"),
         ).fetchone()[0]
+        subject_id = connection.execute(
+            """
+            INSERT INTO tax_subjects (tenant_id, subject_type, legal_name)
+            VALUES (%s, %s, %s)
+            RETURNING id
+            """,
+            (tenant_id, "INDIVIDUAL", "Test person"),
+        ).fetchone()[0]
+        financial_account_id = connection.execute(
+            """
+            INSERT INTO financial_accounts
+                (
+                    tenant_id, subject_id, broker_id, account_type,
+                    account_jurisdiction, external_account_id
+                )
+            VALUES (%s, %s, %s, %s, %s, %s)
+            RETURNING id
+            """,
+            (
+                tenant_id,
+                subject_id,
+                broker_id,
+                "TAXABLE_BROKERAGE",
+                "PT",
+                "account-001",
+            ),
+        ).fetchone()[0]
         portfolio_id = connection.execute(
             """
             INSERT INTO portfolios
-                (tenant_id, broker_id, external_account_id, display_name, base_currency)
-            VALUES (%s, %s, %s, %s, %s)
+                (
+                    tenant_id, broker_id, external_account_id, display_name,
+                    base_currency, subject_id, financial_account_id
+                )
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
             RETURNING id
             """,
-            (tenant_id, broker_id, "account-001", "Test portfolio", "EUR"),
+            (
+                tenant_id,
+                broker_id,
+                "account-001",
+                "Test portfolio",
+                "EUR",
+                subject_id,
+                financial_account_id,
+            ),
         ).fetchone()[0]
 
         first = persist_document(
