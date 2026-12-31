@@ -69,3 +69,8 @@ def test_decimal_precision_is_preserved():
     assert event["quantity"] == Decimal("0.000000123456789012")
     assert event["unit_price"] == Decimal("0.000000987654321098")
     assert event["net_amount"] == Decimal("-0.000000000000000123")
+    assert event["raw_numeric_fields"] == {
+        "shares": "0.000000123456789012",
+        "price": "0.000000987654321098",
+        "amount": "-0.000000000000000123",
+    }
