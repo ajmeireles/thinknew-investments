@@ -131,5 +131,7 @@ def test_cli_exercises_allowed_and_denied_roles_end_to_end():
         assert "BYPASSRLS" in denied.stderr
     finally:
         with psycopg.connect(database_url, autocommit=True) as cleanup:
+            cleanup.execute("DROP OWNED BY " + allowed_role)
+            cleanup.execute("DROP OWNED BY " + denied_role)
             cleanup.execute("DROP ROLE IF EXISTS " + allowed_role)
             cleanup.execute("DROP ROLE IF EXISTS " + denied_role)
