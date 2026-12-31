@@ -141,3 +141,6 @@ and require an explicit rate source and valuation timestamp.
 
 
 When an event includes `fx_rate`, the optional `fx_rate_source` and `fx_rate_timestamp` fields identify where and when that rate was obtained. A future valuation service may require these fields; ingestion itself does not fetch or invent rates.
+
+
+The database also rejects incomplete FX context: an FX rate requires both currencies, and an FX source or timestamp cannot be stored without the rate itself. This protects the ledger from presenting partial exchange evidence as a completed conversion.
