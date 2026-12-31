@@ -25,15 +25,15 @@ def test_buy_and_sell_events_bridge_to_fifo():
             "source_transaction_id": "buy-001",
             "instrument_isin": "IE000TEST001",
             "date": "2026-01-02",
-            "quantity": Decimal("2"),
-            "unit_price": Decimal("100"),
+            "quantity": Decimal(2),
+            "unit_price": Decimal(100),
         },
         {
             "event_type": "SELL",
             "source_transaction_id": "sell-001",
             "instrument_isin": "IE000TEST001",
             "date": "2026-06-02",
-            "quantity": Decimal("-1"),
+            "quantity": Decimal(-1),
         },
     ]
 
@@ -53,9 +53,9 @@ def test_buy_and_sell_events_bridge_to_fifo():
 
     assert lots[0].lot_id == "buy-001"
     assert result.allocations[0].lot_id == "buy-001"
-    assert result.allocations[0].quantity == Decimal("1")
-    assert result.allocations[0].cost_basis == Decimal("100")
-    assert result.remaining_lots[0].quantity == Decimal("1")
+    assert result.allocations[0].quantity == Decimal(1)
+    assert result.allocations[0].cost_basis == Decimal(100)
+    assert result.remaining_lots[0].quantity == Decimal(1)
 
 
 def test_fifo_bridge_rejects_migration_without_lineage():
@@ -64,8 +64,8 @@ def test_fifo_bridge_rejects_migration_without_lineage():
             "event_type": "TECHNICAL_MIGRATION",
             "instrument_isin": "IE000TEST001",
             "date": "2026-05-02",
-            "quantity": Decimal("2"),
-            "unit_price": Decimal("100"),
+            "quantity": Decimal(2),
+            "unit_price": Decimal(100),
         }
     ]
 
