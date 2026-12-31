@@ -150,3 +150,6 @@ A taxa de câmbio não é obrigatória para todos os movimentos. Um movimento em
 
 
 Financial events may also carry an optional `event_timestamp` in UTC. It is populated only when the source provides an explicit timezone-aware timestamp. Date-only source values remain dates; naive timestamps are rejected rather than assigned an arbitrary timezone. The original source row remains the audit evidence.
+
+
+PostgreSQL also enforces the canonical three-letter uppercase format on portfolio, instrument and event currency columns. This is a final integrity gate in addition to adapter and application validation.
