@@ -147,3 +147,6 @@ The database also rejects incomplete FX context: an FX rate requires both curren
 
 
 A taxa de câmbio não é obrigatória para todos os movimentos. Um movimento em moeda já disponível na carteira, ou qualquer operação em que a moeda de origem e a moeda do evento sejam a mesma, pode ser registado sem `fx_rate`. A ausência de taxa significa “não houve conversão registada”, não “dados em falta”.
+
+
+Financial events may also carry an optional `event_timestamp` in UTC. It is populated only when the source provides an explicit timezone-aware timestamp. Date-only source values remain dates; naive timestamps are rejected rather than assigned an arbitrary timezone. The original source row remains the audit evidence.
