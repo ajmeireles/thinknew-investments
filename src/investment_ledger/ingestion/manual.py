@@ -9,6 +9,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from investment_ledger.currency import (
+    normalize_currency_code,
+    validate_event_currency_context,
+)
 from investment_ledger.numeric import (
     PT_PORTUGAL,
     NumberFormatProfile,
@@ -66,7 +70,9 @@ class ManualEntryAdapter:
                 raise ValueError(f"unsupported manual event type: {event_type}")
             entry_id = str(_required(entry, "entry_id"))
             date = str(_required(entry, "date"))
-            currency = str(_required(entry, "currency")).upper()
+            currency = normalize_currency_code(
+                str(_required(entry, "currency"))
+            )
 
             numeric_fields = (
                 "quantity",
@@ -87,16 +93,27 @@ class ManualEntryAdapter:
                 if field in entry and entry[field] not in (None, "")
             }
 
+            original_currency = normalize_currency_code(
+                entry.get("original_currency"),
+                field="original_currency",
+            )
+            event_currency, original_currency = validate_event_currency_context(
+                currency=currency,
+                original_currency=original_currency,
+                original_amount=decimals["original_amount"],
+                fx_rate=decimals["fx_rate"],
+            )
+
             normalized.append(
                 {
                     "source_transaction_id": entry_id,
                     "event_type": event_type,
                     "date": date,
-                    "currency": currency,
+                    "currency": event_currency,
                     "instrument_isin": entry.get("instrument_isin"),
                     "instrument_name": entry.get("instrument_name"),
                     **decimals,
-                    "original_currency": entry.get("original_currency"),
+                    "original_currency": original_currency,
                     "tax_status": (
                         "CONFIRMED_WITHHOLDING"
                         if decimals["source_withholding_amount"] is not None
