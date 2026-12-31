@@ -2,7 +2,8 @@
 
 ## Main entities
 
-- Person/Tenant: owner and tax residence.
+- Tenant: technical isolation boundary.
+- Person/TaxSubject: individual or legal entity whose fiscal obligations are calculated.
 - TaxSubject: person or legal entity whose fiscal profile is calculated.
 - Broker: provider of an account or statement.
 - FinancialAccount: fiscal/operational account held with a broker.
