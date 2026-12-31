@@ -8,7 +8,7 @@ from datetime import date
 from typing import Any
 from uuid import uuid4
 
-from investment_ledger.currency import normalize_currency_code
+from investment_ledger.currency import validate_event_currency_context
 
 
 def _as_date(value: str | None) -> date | None:
@@ -135,6 +135,12 @@ def persist_document(
             )
 
             event_data = record["financial_event"]
+            event_currency, original_currency = validate_event_currency_context(
+                currency=event_data.get("currency"),
+                original_currency=event_data.get("original_currency"),
+                original_amount=event_data.get("original_amount"),
+                fx_rate=event_data.get("fx_rate"),
+            )
             instrument_id = None
             instrument_isin = event_data.get("instrument_isin")
             if instrument_isin:
@@ -155,7 +161,7 @@ def persist_document(
                             instrument_isin,
                             event_data.get("instrument_name") or instrument_isin,
                             event_data.get("asset_class"),
-                            normalize_currency_code(event_data.get("currency")),
+                            event_currency,
                         ),
                     )
                 else:
@@ -205,10 +211,7 @@ def persist_document(
                     event_data.get("net_amount"),
                     normalize_currency_code(event_data.get("currency")),
                     event_data.get("original_amount"),
-                    normalize_currency_code(
-                        event_data.get("original_currency"),
-                        field="original_currency",
-                    ),
+                    original_currency,
                     event_data.get("fx_rate"),
                     event_data.get("fx_rate_source"),
                     event_data.get("fx_rate_timestamp"),
