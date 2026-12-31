@@ -41,11 +41,12 @@ def test_initial_schema_executes_in_postgresql():
             "017_enable_tenant_rls.sql",
             "018_add_event_subtype.sql",
             "019_add_source_adapter_version.sql",
+            "020_add_transfer_lineage.sql",
         ]
         assert second_run == []
         assert connection.execute(
             "SELECT count(*) FROM schema_migrations"
-        ).fetchone() == (19,)
+        ).fetchone() == (20,)
 
         table_names = {
             row[0]
@@ -158,6 +159,19 @@ def test_initial_schema_executes_in_postgresql():
         }
         assert "event_timestamp" in event_columns
         assert {"fx_rate_source", "fx_rate_timestamp"} <= event_columns
+        assert {"transfer_lineage_id", "transfer_role"} <= event_columns
+
+        transfer_role_constraint = connection.execute(
+            """
+            SELECT conname
+            FROM pg_constraint
+            WHERE conrelid = 'financial_events'::regclass
+              AND conname = 'financial_events_transfer_lineage_required'
+            """
+        ).fetchone()
+        assert transfer_role_constraint == (
+            "financial_events_transfer_lineage_required",
+        )
 
         provenance_columns = {
             row[0]
