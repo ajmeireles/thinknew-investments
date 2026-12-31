@@ -36,6 +36,9 @@ def persist_document(
     entered_by: str | None = None,
     entry_reason: str | None = None,
     source_reference: str | None = None,
+    source_locale: str | None = None,
+    source_timezone: str | None = None,
+    source_calendar: str = "gregorian",
 ) -> dict[str, Any]:
     """Insert one source document and its records exactly once.
 
@@ -80,9 +83,12 @@ def persist_document(
                 (
                     id, portfolio_id, source_format, source_filename,
                     content_sha256, source_kind, source_system,
-                    entered_by, entry_reason, source_reference
+                    entered_by, entry_reason, source_reference,
+                    source_locale, source_timezone, source_calendar
                 )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
+            )
             """,
             (
                 source_document_id,
@@ -95,6 +101,9 @@ def persist_document(
                 entered_by,
                 entry_reason,
                 source_reference,
+                source_locale,
+                source_timezone,
+                source_calendar,
             ),
         )
 
