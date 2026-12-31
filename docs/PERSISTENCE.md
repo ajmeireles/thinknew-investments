@@ -26,10 +26,22 @@ source document retains searchable provenance:
 - external source reference or account-independent import reference;
 - operator who entered the data, when applicable;
 - reason for a manual entry or correction, when applicable;
-- original source rows, numeric text and source transaction identifiers.
+- original source rows, numeric text and source transaction identifiers;
+- source locale, IANA timezone and calendar.
 
-This lets management and support answer where an event came from without making
-the core calculations depend on the originating provider.
+This lets management and support answer where an event came from and how its
+numbers and dates were interpreted without making core calculations depend on
+the originating provider.
+
+## Temporal policy
+
+- date-only financial fields remain dates and are not shifted by timezone;
+- timestamps with an offset are normalized to UTC for the canonical instant;
+- naive local timestamps require an explicit source timezone;
+- nonexistent or ambiguous daylight-saving timestamps are rejected unless the
+  source provides enough information to disambiguate them;
+- presentation locale and user timezone are display concerns, not canonical
+  storage rules.
 
 ## Transaction rollback
 
@@ -95,6 +107,7 @@ Original source rows and original numeric text are preserved. Normalized values 
 - concurrent import of the same portfolio/document hash is serialized and remains idempotent;
 - a failed transaction must not leave a partial document;
 - source provenance remains queryable without provider-specific core logic;
+- source temporal context remains queryable;
 - source withholding is stored separately from event net cash;
 - explicit zero withholding remains different from unknown withholding;
 - committed imports can be reversed without deleting evidence;
@@ -108,5 +121,6 @@ Original source rows and original numeric text are preserved. Normalized values 
 - the function expects an already-open PostgreSQL connection;
 - portfolio, tenant and broker provisioning are outside this module;
 - source-document replacement/versioning is not implemented;
+- event-level execution timestamps are not yet added to the canonical schema;
 - no Neon connection or Cloudflare Worker/API deployment is configured yet;
 - no concrete Stock Events provider adapter or remote reversal endpoint has been qualified.
