@@ -35,11 +35,12 @@ def test_initial_schema_executes_in_postgresql():
             "011_add_event_timestamp.sql",
             "012_enforce_currency_code_format.sql",
             "013_validate_original_amount_context.sql",
+            "014_add_global_tax_subject_model.sql",
         ]
         assert second_run == []
         assert connection.execute(
             "SELECT count(*) FROM schema_migrations"
-        ).fetchone() == (13,)
+        ).fetchone() == (14,)
 
         table_names = {
             row[0]
@@ -63,6 +64,11 @@ def test_initial_schema_executes_in_postgresql():
             "tax_records",
             "external_sync_records",
             "tenant_preferences",
+            "tax_subjects",
+            "tax_residencies",
+            "tax_profiles",
+            "financial_accounts",
+            "tax_calculation_runs",
         } <= table_names
 
         preference_columns = {
