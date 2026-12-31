@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from investment_ledger.stock_events_payload import (
+from investment_ledger.integrations.stock_events.payload import (
     build_stock_events_transaction,
 )
 
