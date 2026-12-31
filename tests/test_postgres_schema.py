@@ -42,11 +42,12 @@ def test_initial_schema_executes_in_postgresql():
             "018_add_event_subtype.sql",
             "019_add_source_adapter_version.sql",
             "020_add_transfer_lineage.sql",
+            "021_add_calculation_snapshot.sql",
         ]
         assert second_run == []
         assert connection.execute(
             "SELECT count(*) FROM schema_migrations"
-        ).fetchone() == (20,)
+        ).fetchone() == (21,)
 
         table_names = {
             row[0]
@@ -158,6 +159,22 @@ def test_initial_schema_executes_in_postgresql():
             )
         }
         assert "event_timestamp" in event_columns
+        calculation_columns = {
+            row[0]
+            for row in connection.execute(
+                """
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'tax_calculation_runs'
+                """
+            )
+        }
+        assert {
+            "input_event_ids",
+            "result_snapshot",
+            "completed_at",
+        } <= calculation_columns
         assert {"fx_rate_source", "fx_rate_timestamp"} <= event_columns
         assert {"transfer_lineage_id", "transfer_role"} <= event_columns
 
