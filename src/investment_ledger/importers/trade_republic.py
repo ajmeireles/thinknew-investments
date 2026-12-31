@@ -1,0 +1,99 @@
+"""Trade Republic CSV normalization for the canonical ledger."""
+
+from __future__ import annotations
+
+import csv
+import io
+from typing import Any
+
+
+EVENT_MAP = {
+    "BUY": "BUY",
+    "SELL": "SELL",
+    "DIVIDEND": "DIVIDEND",
+    "INTEREST_PAYMENT": "INTEREST",
+    "CUSTOMER_INBOUND": "CASH_DEPOSIT",
+    "CUSTOMER_OUTBOUND_REQUEST": "CASH_WITHDRAWAL",
+    "TRANSFER_INBOUND": "CASH_TRANSFER_IN",
+    "TRANSFER_INSTANT_INBOUND": "CASH_TRANSFER_IN",
+    "TRANSFER_OUT": "CASH_TRANSFER_OUT",
+    "REFERRAL": "OTHER_INCOME",
+    "MIGRATION": "TECHNICAL_MIGRATION",
+}
+
+REQUIRED_COLUMNS = {"date", "type", "amount", "currency", "transaction_id"}
+
+
+def _decimal(value: str | None) -> float | None:
+    if value is None or value.strip() == "":
+        return None
+    return float(value)
+
+
+def _withholding(value: str | None) -> float | None:
+    amount = _decimal(value)
+    if amount is None:
+        return None
+    return abs(amount)
+
+
+def _event_type(row: dict[str, str]) -> str:
+    return EVENT_MAP.get(row.get("type", ""), "UNKNOWN")
+
+
+def normalize_row(row: dict[str, str]) -> dict[str, Any]:
+    missing = REQUIRED_COLUMNS.difference(row)
+    if missing:
+        raise ValueError(f"Missing Trade Republic columns: {sorted(missing)}")
+
+    source_type = row.get("type", "")
+    event_type = _event_type(row)
+    net_amount = _decimal(row.get("amount"))
+    source_tax = _withholding(row.get("tax"))
+
+    result: dict[str, Any] = {
+        "source_transaction_id": row.get("transaction_id"),
+        "source_type": source_type,
+        "source_category": row.get("category") or None,
+        "event_type": event_type,
+        "date": row.get("date") or None,
+        "currency": row.get("currency") or None,
+        "asset_class": row.get("asset_class") or None,
+        "instrument_isin": row.get("symbol") or None,
+        "instrument_name": row.get("name") or None,
+        "quantity": _decimal(row.get("shares")),
+        "unit_price": _decimal(row.get("price")),
+        "net_amount": net_amount,
+        "source_withholding_amount": source_tax,
+        "gross_amount": (
+            net_amount + source_tax
+            if net_amount is not None and source_tax is not None
+            else None
+        ),
+        "fee_amount": _withholding(row.get("fee")),
+        "original_amount": _decimal(row.get("original_amount")),
+        "original_currency": row.get("original_currency") or None,
+        "fx_rate": _decimal(row.get("fx_rate")),
+        "tax_status": (
+            "CONFIRMED_WITHHOLDING"
+            if source_tax is not None and source_tax > 0
+            else "CONFIRMED_ZERO"
+            if row.get("tax") == "0.00"
+            else "UNKNOWN"
+        ),
+        "raw": dict(row),
+    }
+
+    # Dividend share counts describe eligibility and must not change holdings.
+    if event_type in {"DIVIDEND", "INTEREST"}:
+        result["quantity"] = None
+
+    return result
+
+
+def parse_csv(content: str) -> list[dict[str, Any]]:
+    """Parse and normalize a Trade Republic CSV export."""
+    reader = csv.DictReader(io.StringIO(content))
+    if reader.fieldnames is None:
+        raise ValueError("Trade Republic CSV has no header")
+    return [normalize_row(row) for row in reader]
