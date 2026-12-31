@@ -61,6 +61,7 @@ def test_trade_republic_is_a_source_adapter():
     adapter = require_source_adapter(TradeRepublicAdapter())
     assert adapter.source_code == "trade_republic"
     assert adapter.source_kind == "BROKER_FILE_CSV"
+    assert adapter.adapter_version == "1.0"
 
 
 def test_manual_entry_rejects_unknown_event_type():
