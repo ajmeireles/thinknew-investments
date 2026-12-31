@@ -1,0 +1,64 @@
+import os
+from pathlib import Path
+
+import pytest
+
+from investment_ledger.import_service import import_trade_republic
+from investment_ledger.migrations import apply_migrations
+
+
+psycopg = pytest.importorskip("psycopg")
+
+FIXTURE = Path(__file__).parent / "fixtures" / "trade_republic_minimal.csv"
+MIGRATIONS_DIR = Path(__file__).parents[1] / "db" / "migrations"
+
+
+def test_trade_republic_import_service_persists_fixture():
+    database_url = os.getenv("TEST_DATABASE_URL")
+    if not database_url:
+        pytest.skip("TEST_DATABASE_URL is not configured")
+
+    with psycopg.connect(database_url, autocommit=True) as connection:
+        connection.execute("DROP SCHEMA public CASCADE")
+        connection.execute("CREATE SCHEMA public")
+        apply_migrations(connection, MIGRATIONS_DIR)
+
+        tenant_id = connection.execute(
+            """
+            INSERT INTO tenants (name, tax_residence_country)
+            VALUES (%s, %s)
+            RETURNING id
+            """,
+            ("Import test tenant", "PT"),
+        ).fetchone()[0]
+        broker_id = connection.execute(
+            """
+            INSERT INTO brokers (provider_code, display_name)
+            VALUES (%s, %s)
+            RETURNING id
+            """,
+            ("TRADE_REPUBLIC_TEST", "Trade Republic test"),
+        ).fetchone()[0]
+        portfolio_id = connection.execute(
+            """
+            INSERT INTO portfolios
+                (tenant_id, broker_id, external_account_id, display_name, base_currency)
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING id
+            """,
+            (tenant_id, broker_id, "account-import-001", "Import test", "EUR"),
+        ).fetchone()[0]
+
+        result = import_trade_republic(
+            connection,
+            portfolio_id=str(portfolio_id),
+            source_content=FIXTURE.read_bytes(),
+            source_filename=FIXTURE.name,
+        )
+
+        assert result["inserted"] is True
+        assert result["normalized_event_count"] == 10
+        assert result["event_count"] == 10
+        assert connection.execute(
+            "SELECT count(*) FROM financial_events"
+        ).fetchone() == (10,)
