@@ -24,7 +24,7 @@ def _load_remediations(path: str) -> list[PortfolioRemediation]:
         payload = json.load(handle)
 
     if not isinstance(payload, list):
-        raise ValueError("remediation file must contain a JSON array")
+        raise TypeError("remediation file must contain a JSON array")
 
     return [PortfolioRemediation(**item) for item in payload]
 
