@@ -21,11 +21,14 @@ def test_initial_schema_executes_in_postgresql():
         first_run = apply_migrations(connection, MIGRATIONS_DIR)
         second_run = apply_migrations(connection, MIGRATIONS_DIR)
 
-        assert first_run == ["001_initial_ledger.sql"]
+        assert first_run == [
+            "001_initial_ledger.sql",
+            "002_allow_event_dependent_quantities.sql",
+        ]
         assert second_run == []
         assert connection.execute(
             "SELECT count(*) FROM schema_migrations"
-        ).fetchone() == (1,)
+        ).fetchone() == (2,)
 
         table_names = {
             row[0]
