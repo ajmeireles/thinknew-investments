@@ -74,3 +74,24 @@ def test_decimal_precision_is_preserved():
         "price": "0.000000987654321098",
         "amount": "-0.000000000000000123",
     }
+
+
+def test_source_fx_rate_and_timestamp_are_preserved() -> None:
+    row = {
+        "date": "2026-01-01",
+        "type": "BUY",
+        "amount": "-100.00",
+        "currency": "EUR",
+        "transaction_id": "fx-001",
+        "original_amount": "-110.00",
+        "original_currency": "USD",
+        "fx_rate": "0.9090909090909091",
+        "fx_rate_timestamp": "2026-01-01T14:30:00Z",
+    }
+
+    event = normalize_row(row)
+
+    assert event["fx_rate"] == Decimal("0.9090909090909091")
+    assert event["fx_rate_timestamp"] == "2026-01-01T14:30:00Z"
+    assert event["raw"]["fx_rate"] == "0.9090909090909091"
+    assert event["raw"]["fx_rate_timestamp"] == "2026-01-01T14:30:00Z"
