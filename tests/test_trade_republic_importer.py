@@ -29,6 +29,18 @@ def test_trade_republic_fixture_is_normalized():
         "OTHER_INCOME",
         "CASH_TRANSFER_IN",
     ]
+    assert [event["source_transaction_id"] for event in events] == [
+        "buy-001",
+        "deposit-001",
+        "dividend-001",
+        "interest-001",
+        "migration-001-out",
+        "migration-001-in",
+        "sell-001",
+        "withdrawal-001",
+        "referral-001",
+        "transfer-001",
+    ]
 
 
 def test_trade_republic_signs_and_tax_status_are_preserved():
