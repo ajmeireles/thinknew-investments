@@ -47,6 +47,11 @@ def test_trade_republic_signs_and_tax_status_are_preserved():
 
     assert interest["tax_status"] == "CONFIRMED_ZERO"
 
+    referral = events[8]
+    assert referral["source_type"] == "REFERRAL"
+    assert referral["event_type"] == "OTHER_INCOME"
+    assert referral["event_subtype"] == "REFERRAL_BONUS"
+
 
 def test_migration_rows_remain_auditable():
     events = parse_csv(FIXTURE.read_text())
