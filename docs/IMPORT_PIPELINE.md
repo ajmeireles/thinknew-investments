@@ -91,3 +91,8 @@ Currency codes are normalized and validated by the source adapter before records
 ### Numeric fidelity
 
 The Trade Republic adapter compares each normalized decimal with its source text before emitting the canonical event. Direct fields must remain exactly equal as `Decimal` values; only documented absolute-value transformations for taxes and fees are allowed. Dividend/interest share counts remain source metadata and are not converted into holdings.
+
+
+### API sources
+
+`JsonApiAdapter` provides a transport-neutral boundary for JSON broker/bank APIs. Authentication, HTTP transport, retries and pagination remain outside the core. A provider adapter supplies only the record mapping and then emits the same canonical events as file and manual adapters.
