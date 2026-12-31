@@ -37,6 +37,7 @@ This is an auditable business reversal, not a destructive database delete.
 The module src/investment_ledger/external_reversal.py records the outcome of an approved provider operation. It does not call a remote API.
 
 - REQUESTED records that a remote reversal was started.
+- REQUESTED also records whether the initiator was USER, SYSTEM or PROVIDER, who requested it, the reason and any remote request identifier.
 - FAILED or BLOCKED keeps the local event unchanged and stores the reason.
 - REVERSED is accepted only after the provider confirms success, then marks the local event VOIDED.
 - Repeating a confirmed reversal is idempotent.
@@ -59,6 +60,7 @@ Original source rows and original numeric text are preserved. Normalized values 
 - explicit zero withholding remains different from unknown withholding;
 - committed imports can be reversed without deleting evidence;
 - confirmed external reversals can be reflected locally;
+- reversal origin and reason can be audited;
 - the source document remains the evidence anchor.
 
 ## Current limitations
