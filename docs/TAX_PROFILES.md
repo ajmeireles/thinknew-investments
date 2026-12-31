@@ -1,0 +1,46 @@
+# Tax Profiles and Jurisdiction Policies
+
+## Purpose
+
+The ledger is jurisdiction-neutral. A tenant's fiscal profile selects a versioned
+policy for a bounded period; it does not rewrite financial events or globally change
+the cost-basis engine.
+
+A profile contains:
+
+- tax-residence jurisdiction;
+- tax regime;
+- tax year;
+- reporting currency;
+- policy code;
+- effective dates.
+
+A policy contains:
+
+- jurisdiction and regime;
+- asset scope;
+- calculation method, such as FIFO;
+- policy version;
+- authoritative source reference.
+
+## Portugal first
+
+The initial Portuguese securities policy is represented as metadata for a FIFO
+calculation context. It must be expanded and qualified for asset identity, same-rights
+matching, institution/depository scope, transfers and corporate actions before being
+used for tax filing.
+
+The official CIRS rule states that, for securities of the same nature and with
+identical rights, the securities sold are those acquired longest ago. Transfers and
+special corporate actions require preservation of the historical acquisition date and
+cost when available.
+
+## Immutable calculation runs
+
+Every calculation run snapshots the profile, policy, version and method. If a client
+moves jurisdiction or a policy changes, a new run is created. Previous results remain
+reproducible and auditable.
+
+The user may select analytical methods for simulations, but a tax-reporting method
+must come from the applicable jurisdiction policy. This prevents a user interface
+choice from presenting an unsupported method as a legal result.
