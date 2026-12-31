@@ -61,6 +61,19 @@ def _event_type(row: dict[str, str]) -> str:
     return EVENT_MAP.get(row.get("type", ""), "UNKNOWN")
 
 
+def _transfer_fields(row: dict[str, str]) -> tuple[str | None, str | None]:
+    """Preserve explicit transfer lineage fields when the export provides them."""
+    lineage_id = (row.get("transfer_lineage_id") or "").strip() or None
+    role = (row.get("transfer_role") or "").strip() or None
+    if (lineage_id is None) != (role is None):
+        raise ValueError(
+            "transfer_lineage_id and transfer_role must be provided together"
+        )
+    if role not in {None, "TRANSFER_OUT", "TRANSFER_IN"}:
+        raise ValueError(f"Unsupported transfer_role: {role!r}")
+    return lineage_id, role
+
+
 def _raw_numeric_fields(row: dict[str, str]) -> dict[str, str]:
     """Retain source numeric text; its scale is part of the audit evidence."""
     return {
@@ -144,6 +157,7 @@ def normalize_row(row: dict[str, str]) -> dict[str, Any]:
     event_type = _event_type(row)
     net_amount = _decimal(row.get("amount"))
     source_tax = _withholding(row.get("tax"))
+    transfer_lineage_id, transfer_role = _transfer_fields(row)
 
     result: dict[str, Any] = {
         "source_transaction_id": row.get("transaction_id"),
@@ -151,6 +165,8 @@ def normalize_row(row: dict[str, str]) -> dict[str, Any]:
         "source_category": row.get("category") or None,
         "event_type": event_type,
         "event_subtype": EVENT_SUBTYPE_MAP.get(source_type),
+        "transfer_lineage_id": transfer_lineage_id,
+        "transfer_role": transfer_role,
         "date": row.get("date") or None,
         "event_timestamp": _event_timestamp(row),
         "currency": normalize_currency_code(row.get("currency")),
