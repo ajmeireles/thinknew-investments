@@ -25,7 +25,7 @@ def test_json_api_adapter_rejects_invalid_envelope() -> None:
 
     try:
         adapter.normalize({"transactions": {"id": "api-1"}})
-    except ValueError as exc:
+    except TypeError as exc:
         assert "list" in str(exc)
     else:
         raise AssertionError("invalid API envelope was accepted")
