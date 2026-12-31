@@ -30,7 +30,9 @@ This increment covers the statement categories observed in the first source samp
 
 ## Current implementation status
 
-The Trade Republic CSV parser and anonymized fixture are now implemented and covered by CI. Database migrations, real-data ingestion, and reconciliation calculations remain the next increments.
+The Trade Republic CSV parser, anonymized fixture, exact Decimal handling, and initial PostgreSQL schema are implemented and covered by CI where applicable. The schema preserves the source-document-to-event audit chain and separates tax records from cash amounts.
+
+Real-data ingestion, database execution tests, reconciliation calculations, and FIFO lot allocation remain the next increments.
 
 ## First test cases
 
