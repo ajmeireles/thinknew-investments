@@ -29,11 +29,12 @@ def test_initial_schema_executes_in_postgresql():
             "005_add_reversal_request_origin.sql",
             "006_add_source_provenance.sql",
             "007_add_temporal_provenance.sql",
+            "008_add_fx_rate_provenance.sql",
         ]
         assert second_run == []
         assert connection.execute(
             "SELECT count(*) FROM schema_migrations"
-        ).fetchone() == (7,)
+        ).fetchone() == (8,)
 
         table_names = {
             row[0]
@@ -69,6 +70,19 @@ def test_initial_schema_executes_in_postgresql():
         ).fetchone()
 
         assert quantity_type == ("numeric",)
+
+        fx_columns = {
+            row[0]
+            for row in connection.execute(
+                """
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'financial_events'
+                """
+            )
+        }
+        assert {"fx_rate_source", "fx_rate_timestamp"} <= fx_columns
 
         provenance_columns = {
             row[0]
