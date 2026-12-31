@@ -29,14 +29,14 @@ def test_trade_republic_signs_and_tax_status_are_preserved():
     events = parse_csv(FIXTURE.read_text())
 
     buy, _, dividend, interest, *_ = events
-    assert buy["quantity"] == Decimal("2")
-    assert buy["net_amount"] == Decimal("-201")
-    assert buy["fee_amount"] == Decimal("1")
+    assert buy["quantity"] == Decimal(2)
+    assert buy["net_amount"] == Decimal(-201)
+    assert buy["fee_amount"] == Decimal(1)
 
     assert dividend["quantity"] is None
     assert dividend["net_amount"] == Decimal("7.14")
     assert dividend["source_withholding_amount"] == Decimal("2.86")
-    assert dividend["gross_amount"] == Decimal("10")
+    assert dividend["gross_amount"] == Decimal(10)
     assert dividend["tax_status"] == "CONFIRMED_WITHHOLDING"
 
     assert interest["tax_status"] == "CONFIRMED_ZERO"
@@ -47,7 +47,7 @@ def test_migration_rows_remain_auditable():
     migration = events[4:6]
 
     assert all(event["event_type"] == "TECHNICAL_MIGRATION" for event in migration)
-    assert [event["quantity"] for event in migration] == [Decimal("-2"), Decimal("2")]
+    assert [event["quantity"] for event in migration] == [Decimal(-2), Decimal("2")]
     assert all(event["raw"]["description"] == "" for event in migration)
 
 
