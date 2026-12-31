@@ -64,3 +64,16 @@ The documentation set was reduced by consolidating overlapping operational guida
 The redundant documents were removed. Domain documents with distinct responsibilities remain separate. No financial records or Neon data were deleted.
 
 Latest completed CI after the consolidation: run 53047327729, both `test` and `postgres-integration` successful on commit `b723519af7062d7a4291fdb684ed38a9150c6136`.
+
+
+## Second documentation consolidation
+
+The documentation now follows the canonical-record pattern used by ThinkNew CMS:
+
+- `docs/PROJECT.md` is the single product-scope entry point;
+- persistence integrity, numeric precision and currency/FX contracts are in `docs/PERSISTENCE.md`;
+- provider service periods are in `docs/IMPORT_PIPELINE.md`;
+- Trade Republic dividend correction context is in `docs/MANUAL_CORRECTIONS.md`;
+- shared infrastructure and connector consultation rules are in `docs/DEVELOPMENT_DATABASE.md`.
+
+The superseded documents were removed after their content was integrated. No source evidence, financial data or database records were deleted. The remaining documents have distinct responsibilities.
