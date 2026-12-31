@@ -96,3 +96,17 @@ The Trade Republic adapter compares each normalized decimal with its source text
 ### API sources
 
 `JsonApiAdapter` provides a transport-neutral boundary for JSON broker/bank APIs. Authentication, HTTP transport, retries and pagination remain outside the core. A provider adapter supplies only the record mapping and then emits the same canonical events as file and manual adapters.
+
+
+### Trade Republic cash-balance interest
+
+Trade Republic `INTEREST_PAYMENT` rows with category `CASH` are normalized as
+`event_type=INTEREST` and `event_subtype=CASH_BALANCE_INTEREST`. They are not
+holdings and therefore have no instrument or quantity. The adapter preserves the
+following states without inference:
+
+- `tax=0.00`: confirmed zero source withholding;
+- a positive `tax`: source withholding is recorded and gross is reconstructed as
+  net plus withholding;
+- a blank `tax`: gross and withholding remain unknown while the net payment is
+  preserved.
