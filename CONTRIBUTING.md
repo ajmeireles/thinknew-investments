@@ -33,3 +33,15 @@ Use anonymized fixtures with synthetic identifiers and amounts.
 ## Documentation
 
 Record durable decisions in docs/DECISIONS.md and actual validation evidence in docs/VALIDATION.md. Keep the current handoff in docs/STATUS.md. No essential project state may exist only in a chat.
+
+
+## Failure-prevention controls
+
+- Treat one Draft PR increment as one bounded change. Stop after its acceptance criteria and validation are met; do not chain unrelated features, data corrections and documentation reorganizations in the same increment.
+- Before every repository write, re-read the active PR head and pass the target branch explicitly. Never assume that a write targets the branch being discussed.
+- PostgreSQL integration tests must be discovered by the CI workflow pattern, not by a manually maintained filename list. A new integration test is incomplete until CI executes it.
+- Schema changes are applied to Neon only through the versioned migration runner or a documented, repeatable data-operation script. Direct ad hoc SQL is not a project operation.
+- Keep the migration files as the schema authority and Neon as the persistent development state. After a migration, verify both independently and record any difference.
+- A checkpoint records the last validated code revision and its evidence. Documentation-only commits do not require changing that revision, and a pending CI run must never be reported as completed.
+- Run the internal validation checklist before requesting an independent audit. Audits are milestone-based and evidence-driven, not a substitute for ordinary development validation.
+- Keep one canonical document per responsibility. Consolidate instead of adding a new document when the subject already has an owner.
