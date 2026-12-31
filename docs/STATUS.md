@@ -52,28 +52,13 @@ Read the current repository and Neon state, identify one small justified increme
 
 At session end, update this checkpoint with the exact commit, changed files, tests and CI evidence, Neon state when applicable, limitations, pending decisions and next permitted task. Never claim a test or deployment that was not actually executed.
 
+## Documentation and validation checkpoint
 
-## Documentation consolidation
+The documentation follows the canonical-record pattern used by ThinkNew CMS. The current set contains 13 documents with distinct responsibilities; reusable infrastructure knowledge remains in the common repositories.
 
-The documentation set was reduced by consolidating overlapping operational guidance:
+Latest verified revision: `c47f872da6cbe18a243467327b1cc0907e672364`.
+Latest CI run: [53048461722](https://github.com/ajmeireles/thinknew-investments/actions/runs/53048461722) — `test` and `postgres-integration` succeeded; unit suite 123 passed and 7 skipped, PostgreSQL integration 10 passed.
 
-- import, adapter, Trade Republic mapping, CLI, reconciliation and reporting guidance now lives in `docs/IMPORT_PIPELINE.md`;
-- CI, Neon and application-boundary guidance now lives in `docs/DEVELOPMENT_DATABASE.md`;
-- fiscal profiles and policy-run guidance now lives in `docs/TAX_MODEL.md`.
+Neon remains a private development environment. The schema inventory was verified separately: 26 migrations, 19 public tables and 13 tenant RLS tables. Re-read Neon before every database operation.
 
-The redundant documents were removed. Domain documents with distinct responsibilities remain separate. No financial records or Neon data were deleted.
-
-Latest completed CI after the consolidation: run 53047327729, both `test` and `postgres-integration` successful on commit `b723519af7062d7a4291fdb684ed38a9150c6136`.
-
-
-## Second documentation consolidation
-
-The documentation now follows the canonical-record pattern used by ThinkNew CMS:
-
-- `docs/PROJECT.md` is the single product-scope entry point;
-- persistence integrity, numeric precision and currency/FX contracts are in `docs/PERSISTENCE.md`;
-- provider service periods are in `docs/IMPORT_PIPELINE.md`;
-- Trade Republic dividend correction context is in `docs/MANUAL_CORRECTIONS.md`;
-- shared infrastructure and connector consultation rules are in `docs/DEVELOPMENT_DATABASE.md`.
-
-The superseded documents were removed after their content was integrated. No source evidence, financial data or database records were deleted. The remaining documents have distinct responsibilities.
+No merge, production deployment, external synchronization or fiscal certification is authorized by this checkpoint.
