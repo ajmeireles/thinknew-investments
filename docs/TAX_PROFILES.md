@@ -65,3 +65,8 @@ financial-account and calculation-run relationships use tenant-aware foreign key
 portfolios can link to subjects/accounts only within the same tenant. A tenant is a
 technical isolation boundary, while a `TaxSubject` is the individual or entity whose
 fiscal obligations are calculated.
+
+
+Subject and account creation is tenant-aware: the account service verifies the
+subject/tenant pair before writing the account. Cross-tenant account creation is
+rejected before any financial data is accepted.
