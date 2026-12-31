@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from investment_ledger.migrations import apply_migrations
+from tests.postgres_test_helpers import reset_public_schema
 
 
 psycopg = pytest.importorskip("psycopg")
@@ -18,6 +19,7 @@ def test_initial_schema_executes_in_postgresql():
         pytest.skip("TEST_DATABASE_URL is not configured")
 
     with psycopg.connect(database_url, autocommit=True) as connection:
+        reset_public_schema(connection, database_url)
         first_run = apply_migrations(connection, MIGRATIONS_DIR)
         second_run = apply_migrations(connection, MIGRATIONS_DIR)
 
@@ -200,6 +202,8 @@ def test_rls_isolates_tenants_for_non_owner_role():
         pytest.skip("TEST_DATABASE_URL is not configured")
 
     with psycopg.connect(database_url, autocommit=True) as connection:
+        reset_public_schema(connection, database_url)
+        apply_migrations(connection, MIGRATIONS_DIR)
         assert connection.execute(
         """
         SELECT relrowsecurity, relforcerowsecurity
