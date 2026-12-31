@@ -110,17 +110,26 @@ def parse_local_instant(
     else:
         first = parsed.replace(tzinfo=zone, fold=0)
         second = parsed.replace(tzinfo=zone, fold=1)
-        if first.utcoffset() != second.utcoffset():
+        first_utc = first.astimezone(UTC)
+        second_utc = second.astimezone(UTC)
+        first_round_trip = first_utc.astimezone(zone).replace(tzinfo=None)
+        second_round_trip = second_utc.astimezone(zone).replace(tzinfo=None)
+
+        if first_round_trip != parsed and second_round_trip != parsed:
+            raise ValueError(
+                f"nonexistent local datetime for {field}: {raw_text!r}"
+            )
+        if (
+            first_round_trip == parsed
+            and second_round_trip == parsed
+            and first.utcoffset() != second.utcoffset()
+        ):
             raise ValueError(
                 f"ambiguous local datetime for {field}: {raw_text!r}; "
                 "source offset or explicit fold is required"
             )
-        utc_value = first.astimezone(UTC)
-
-    round_trip = utc_value.astimezone(zone).replace(tzinfo=None)
-    if parsed.tzinfo is None and round_trip != parsed:
-        raise ValueError(
-            f"nonexistent local datetime for {field}: {raw_text!r}"
+        utc_value = (
+            first_utc if first_round_trip == parsed else second_utc
         )
 
     return ParsedInstant(
