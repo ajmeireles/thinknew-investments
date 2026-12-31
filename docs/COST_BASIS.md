@@ -23,6 +23,7 @@ quantity is returned as a new immutable lot state.
 
 Every calculation must provide a CostBasisPoolKey containing:
 
+- tenant;
 - tax subject;
 - instrument;
 - institution/depository, when applicable;
