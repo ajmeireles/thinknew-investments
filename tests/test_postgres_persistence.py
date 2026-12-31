@@ -41,6 +41,7 @@ def test_document_persistence_is_transactional_and_idempotent():
             "005_add_reversal_request_origin.sql",
             "006_add_source_provenance.sql",
             "007_add_temporal_provenance.sql",
+            "008_add_fx_rate_provenance.sql",
         ]
 
         tenant_id = connection.execute(
