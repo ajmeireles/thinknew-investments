@@ -42,7 +42,6 @@ def isolated_database():
         )
 
     temporary_name = "thinknew_remediation_" + uuid4().hex[:16]
-    admin_info = dict(source_info)
     temporary_info = dict(source_info)
     temporary_info["dbname"] = temporary_name
     temporary_url = make_conninfo(**temporary_info)
