@@ -13,6 +13,7 @@ from investment_ledger.currency import normalize_currency_code
 
 EVENT_SUBTYPE_MAP = {
     "REFERRAL": "REFERRAL_BONUS",
+    "INTEREST_PAYMENT": "CASH_BALANCE_INTEREST",
 }
 
 EVENT_MAP = {
