@@ -31,7 +31,8 @@ def test_adapter_links_source_event_and_tax_payloads():
     assert dividend["tax_records"][0]["amount"] == Decimal("2.86")
 
     interest = records[3]
-    assert interest["tax_records"] == []
+    assert interest["tax_records"][0]["status"] == "CONFIRMED"
+    assert interest["tax_records"][0]["amount"] == Decimal(0)
 
 
 def test_adapter_retains_unknown_tax_as_unknown():
