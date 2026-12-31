@@ -1,0 +1,203 @@
+"""Persist normalized ledger records in PostgreSQL."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import date
+from typing import Any
+from uuid import uuid4
+
+
+def _as_date(value: str | None) -> date | None:
+    if value is None or value == "":
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError as exc:
+        raise ValueError(f"Invalid event date: {value!r}") from exc
+
+
+def _document_hash(content: str | bytes) -> str:
+    payload = content.encode("utf-8") if isinstance(content, str) else content
+    return hashlib.sha256(payload).hexdigest()
+
+
+def persist_document(
+    connection: Any,
+    *,
+    portfolio_id: str,
+    source_format: str,
+    source_filename: str | None,
+    source_content: str | bytes,
+    records: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Insert one source document and its records exactly once.
+
+    The caller supplies an open psycopg connection. All inserts happen in one
+    transaction. A repeated portfolio/document hash returns without inserting
+    duplicate source rows or financial events.
+    """
+    content_sha256 = _document_hash(source_content)
+
+    with connection.transaction():
+        existing = connection.execute(
+            """
+            SELECT id
+            FROM source_documents
+            WHERE portfolio_id = %s AND content_sha256 = %s
+            """,
+            (portfolio_id, content_sha256),
+        ).fetchone()
+        if existing is not None:
+            return {
+                "source_document_id": str(existing[0]),
+                "inserted": False,
+                "event_count": 0,
+            }
+
+        source_document_id = uuid4()
+        connection.execute(
+            """
+            INSERT INTO source_documents
+                (id, portfolio_id, source_format, source_filename, content_sha256)
+            VALUES (%s, %s, %s, %s, %s)
+            """,
+            (
+                source_document_id,
+                portfolio_id,
+                source_format,
+                source_filename,
+                content_sha256,
+            ),
+        )
+
+        for record in records:
+            source_record_data = record["source_record"]
+            source_record_id = uuid4()
+            connection.execute(
+                """
+                INSERT INTO source_records
+                    (
+                        id, source_document_id, row_number,
+                        source_transaction_id, raw_row, raw_numeric_fields,
+                        normalization_status, normalization_warnings
+                    )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    source_record_id,
+                    source_document_id,
+                    source_record_data["row_number"],
+                    source_record_data.get("source_transaction_id"),
+                    json.dumps(source_record_data.get("raw_row", {})),
+                    json.dumps(source_record_data.get("raw_numeric_fields", {})),
+                    source_record_data.get("normalization_status", "NORMALIZED"),
+                    json.dumps(source_record_data.get("normalization_warnings", [])),
+                ),
+            )
+
+            event_data = record["financial_event"]
+            instrument_id = None
+            instrument_isin = event_data.get("instrument_isin")
+            if instrument_isin:
+                instrument = connection.execute(
+                    "SELECT id FROM instruments WHERE isin = %s",
+                    (instrument_isin,),
+                ).fetchone()
+                if instrument is None:
+                    instrument_id = uuid4()
+                    connection.execute(
+                        """
+                        INSERT INTO instruments
+                            (id, isin, canonical_name, asset_class, quote_currency)
+                        VALUES (%s, %s, %s, %s, %s)
+                        """,
+                        (
+                            instrument_id,
+                            instrument_isin,
+                            event_data.get("instrument_name") or instrument_isin,
+                            event_data.get("asset_class"),
+                            event_data.get("currency"),
+                        ),
+                    )
+                else:
+                    instrument_id = instrument[0]
+
+            financial_event_id = uuid4()
+            connection.execute(
+                """
+                INSERT INTO financial_events
+                    (
+                        id, portfolio_id, source_record_id, instrument_id,
+                        source_transaction_id, event_type, status,
+                        trade_date, value_date, settlement_date,
+                        quantity, unit_price, gross_amount, fee_amount,
+                        source_withholding_amount, domestic_tax_amount, net_amount,
+                        currency, original_amount, original_currency, fx_rate,
+                        raw_numeric_fields, normalization_warnings
+                    )
+                VALUES (
+                    %s, %s, %s, %s, %s, %s, %s,
+                    %s, %s, %s,
+                    %s, %s, %s, %s,
+                    %s, %s, %s,
+                    %s, %s, %s, %s,
+                    %s, %s
+                )
+                """,
+                (
+                    financial_event_id,
+                    portfolio_id,
+                    source_record_id,
+                    instrument_id,
+                    event_data.get("source_transaction_id"),
+                    event_data.get("event_type", "UNKNOWN"),
+                    event_data.get("status", "POSTED"),
+                    _as_date(event_data.get("trade_date")),
+                    _as_date(event_data.get("value_date")),
+                    _as_date(event_data.get("settlement_date")),
+                    event_data.get("quantity"),
+                    event_data.get("unit_price"),
+                    event_data.get("gross_amount"),
+                    event_data.get("fee_amount"),
+                    event_data.get("source_withholding_amount"),
+                    event_data.get("domestic_tax_amount"),
+                    event_data.get("net_amount"),
+                    event_data.get("currency"),
+                    event_data.get("original_amount"),
+                    event_data.get("original_currency"),
+                    event_data.get("fx_rate"),
+                    json.dumps(event_data.get("raw_numeric_fields", {})),
+                    json.dumps(event_data.get("normalization_warnings", [])),
+                ),
+            )
+
+            for tax_data in record.get("tax_records", []):
+                connection.execute(
+                    """
+                    INSERT INTO tax_records
+                        (
+                            id, financial_event_id, tax_kind, jurisdiction,
+                            amount, rate, status, evidence, rule_version
+                        )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    (
+                        uuid4(),
+                        financial_event_id,
+                        tax_data["tax_kind"],
+                        tax_data.get("jurisdiction"),
+                        tax_data.get("amount"),
+                        tax_data.get("rate"),
+                        tax_data.get("status", "UNKNOWN"),
+                        tax_data.get("evidence"),
+                        tax_data.get("rule_version"),
+                    ),
+                )
+
+    return {
+        "source_document_id": str(source_document_id),
+        "inserted": True,
+        "event_count": len(records),
+    }
