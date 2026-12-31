@@ -39,6 +39,16 @@ This is an auditable business reversal, not a destructive database delete.
 
 The module src/investment_ledger/external_reversal.py records the outcome of an approved provider operation. It does not call a remote API.
 
+The provider-neutral contract in
+src/investment_ledger/external_adapter.py defines:
+
+- the audit fields required to request a reversal;
+- normalized outcomes: REQUESTED, REVERSED, FAILED and BLOCKED;
+- the read method required to confirm the provider status;
+- the rule that adapters return data but do not update the local database directly.
+
+The local orchestration remains responsible for calling record_external_reversal after an adapter result is received.
+
 - REQUESTED records that a remote reversal was started.
 - REQUESTED also records whether the initiator was USER, SYSTEM or PROVIDER, who requested it, the reason and any remote request identifier.
 - FAILED or BLOCKED keeps the local event unchanged and stores the reason.
@@ -73,4 +83,4 @@ Original source rows and original numeric text are preserved. Normalized values 
 - portfolio, tenant and broker provisioning are outside this module;
 - source-document replacement/versioning is not implemented;
 - no Neon connection or Cloudflare Worker/API deployment is configured yet;
-- no Stock Events provider adapter or remote reversal endpoint has been qualified.
+- no concrete Stock Events provider adapter or remote reversal endpoint has been qualified.
