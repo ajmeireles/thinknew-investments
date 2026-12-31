@@ -21,38 +21,14 @@ def test_initial_schema_executes_in_postgresql():
         first_run = apply_migrations(connection, MIGRATIONS_DIR)
         second_run = apply_migrations(connection, MIGRATIONS_DIR)
 
-        assert first_run == [
-            "001_initial_ledger.sql",
-            "002_allow_event_dependent_quantities.sql",
-            "003_add_document_reversal.sql",
-            "004_add_external_reversal_state.sql",
-            "005_add_reversal_request_origin.sql",
-            "006_add_source_provenance.sql",
-            "007_add_temporal_provenance.sql",
-            "008_add_fx_rate_provenance.sql",
-            "009_validate_fx_context.sql",
-            "010_add_tenant_display_preferences.sql",
-            "011_add_event_timestamp.sql",
-            "012_enforce_currency_code_format.sql",
-            "013_validate_original_amount_context.sql",
-            "014_add_global_tax_subject_model.sql",
-            "015_enforce_tenant_isolation.sql",
-            "016_harden_tenant_account_and_portfolio_integrity.sql",
-            "017_enable_tenant_rls.sql",
-            "018_add_event_subtype.sql",
-            "019_add_source_adapter_version.sql",
-            "020_add_transfer_lineage.sql",
-            "021_add_calculation_snapshot.sql",
-            "022_add_portfolio_service_periods.sql",
-            "023_add_event_service_period.sql",
-            "024_add_documentary_evidence_links.sql",
-            "025_add_event_corrections.sql",
-            "026_add_income_distribution_details.sql",
-        ]
+        expected_migrations = sorted(
+            migration.name for migration in MIGRATIONS_DIR.glob("*.sql")
+        )
+        assert first_run == expected_migrations
         assert second_run == []
         assert connection.execute(
             "SELECT count(*) FROM schema_migrations"
-        ).fetchone() == (26,)
+        ).fetchone() == (len(expected_migrations),)
 
         table_names = {
             row[0]
