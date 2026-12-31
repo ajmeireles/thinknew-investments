@@ -11,6 +11,7 @@ from investment_ledger.ingestion.trade_republic import TradeRepublicAdapter
 def import_trade_republic(
     connection: Any,
     *,
+    tenant_id: str,
     portfolio_id: str,
     source_content: str | bytes,
     source_filename: str | None = None,
@@ -23,6 +24,7 @@ def import_trade_republic(
     )
     return ingest_source(
         connection,
+        tenant_id=tenant_id,
         adapter=TradeRepublicAdapter(),
         portfolio_id=portfolio_id,
         source_content=source_content,
