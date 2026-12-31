@@ -49,3 +49,6 @@ Each tenant can have independent presentation preferences: locale, IANA timezone
 display currency and calendar. These preferences affect presentation and new user
 input defaults only. They never reinterpret historical amounts, dates, source locale,
 or exchange-rate evidence stored in the ledger.
+
+
+Application boundaries normalize locale separators, validate IANA timezones and normalize display currency codes before preferences are stored. Invalid regional settings are rejected rather than silently falling back.
