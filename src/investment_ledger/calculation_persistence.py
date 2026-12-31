@@ -42,7 +42,7 @@ def persist_calculation_snapshot(
         set_tenant_context(connection, tenant_id)
         run = connection.execute(
             """
-            SELECT id
+            SELECT id, result_snapshot
             FROM tax_calculation_runs
             WHERE id = %s
             """,
@@ -50,6 +50,8 @@ def persist_calculation_snapshot(
         ).fetchone()
         if run is None:
             raise ValueError("calculation run does not belong to the requested tenant")
+        if run[1] is not None:
+            raise ValueError("calculation run snapshot is immutable")
 
         updated = connection.execute(
             """
