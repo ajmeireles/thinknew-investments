@@ -1,4 +1,5 @@
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -131,3 +132,28 @@ def test_document_persistence_is_transactional_and_idempotent():
         assert connection.execute(
             "SELECT count(*) FROM financial_events WHERE status = 'VOIDED'"
         ).fetchone() == (10,)
+
+        concurrent_content = source_content + b"\n"
+
+        def import_from_worker(_worker_number):
+            with psycopg.connect(database_url, autocommit=True) as worker_connection:
+                return persist_document(
+                    worker_connection,
+                    portfolio_id=str(portfolio_id),
+                    source_format="trade_republic_csv",
+                    source_filename="concurrent-fixture.csv",
+                    source_content=concurrent_content,
+                    records=records,
+                )
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            concurrent_results = list(executor.map(import_from_worker, (1, 2)))
+
+        assert sum(result["inserted"] for result in concurrent_results) == 1
+        assert sum(not result["inserted"] for result in concurrent_results) == 1
+        assert {
+            result["source_document_id"] for result in concurrent_results
+        }.__len__() == 1
+        assert connection.execute(
+            "SELECT count(*) FROM source_documents"
+        ).fetchone() == (2,)
