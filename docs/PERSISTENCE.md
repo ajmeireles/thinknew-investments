@@ -153,3 +153,8 @@ Financial events may also carry an optional `event_timestamp` in UTC. It is popu
 
 
 PostgreSQL also enforces the canonical three-letter uppercase format on portfolio, instrument and event currency columns. This is a final integrity gate in addition to adapter and application validation.
+
+
+### FX rate direction
+
+When both currencies are present, `fx_rate` is expressed as units of `currency` per one unit of `original_currency`. For example, `original_currency=USD`, `currency=EUR` and `fx_rate=0.90` means 1 USD = 0.90 EUR. The database requires `original_amount` and `original_currency` to appear together, and an FX rate requires that original amount context.
