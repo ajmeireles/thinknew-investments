@@ -63,6 +63,16 @@ def test_trade_republic_import_service_persists_fixture():
         assert connection.execute(
             "SELECT count(*) FROM financial_events"
         ).fetchone() == (10,)
+        assert connection.execute(
+            """
+            SELECT source_kind, source_system, source_filename
+            FROM source_documents
+            """
+        ).fetchone() == (
+            "BROKER_FILE_CSV",
+            "trade_republic",
+            FIXTURE.name,
+        )
 
         event_id = connection.execute(
             """
