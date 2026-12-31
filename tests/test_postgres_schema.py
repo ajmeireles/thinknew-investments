@@ -31,11 +31,12 @@ def test_initial_schema_executes_in_postgresql():
             "007_add_temporal_provenance.sql",
             "008_add_fx_rate_provenance.sql",
             "009_validate_fx_context.sql",
+            "010_add_tenant_display_preferences.sql",
         ]
         assert second_run == []
         assert connection.execute(
             "SELECT count(*) FROM schema_migrations"
-        ).fetchone() == (8,)
+        ).fetchone() == (10,)
 
         table_names = {
             row[0]
@@ -58,7 +59,26 @@ def test_initial_schema_executes_in_postgresql():
             "financial_events",
             "tax_records",
             "external_sync_records",
+            "tenant_preferences",
         } <= table_names
+
+        preference_columns = {
+            row[0]
+            for row in connection.execute(
+                """
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'tenant_preferences'
+                """
+            )
+        }
+        assert {
+            "display_locale",
+            "display_timezone",
+            "display_currency",
+            "display_calendar",
+        } <= preference_columns
 
         quantity_type = connection.execute(
             """
