@@ -30,6 +30,7 @@ def test_initial_schema_executes_in_postgresql():
             "006_add_source_provenance.sql",
             "007_add_temporal_provenance.sql",
             "008_add_fx_rate_provenance.sql",
+            "009_validate_fx_context.sql",
         ]
         assert second_run == []
         assert connection.execute(
