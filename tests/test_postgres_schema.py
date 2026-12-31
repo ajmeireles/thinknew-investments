@@ -309,4 +309,5 @@ def test_rls_isolates_tenants_for_non_owner_role():
         ).fetchone() == (0,)
 
         connection.execute("RESET ROLE")
+        connection.execute("DROP OWNED BY tenant_rls_test_user")
         connection.execute("DROP ROLE tenant_rls_test_user")
