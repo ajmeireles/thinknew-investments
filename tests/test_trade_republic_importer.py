@@ -173,3 +173,22 @@ def test_numeric_fidelity_rejects_unexpected_normalization_change() -> None:
             {"net_amount": Decimal("-10.01")},
             "BUY",
         )
+
+
+def test_duplicate_transaction_id_is_rejected() -> None:
+    lines = FIXTURE.read_text().splitlines()
+    duplicate_content = "\n".join([lines[0], lines[1], lines[1]]) + "\n"
+
+    with pytest.raises(ValueError, match="Duplicate transaction_id"):
+        parse_csv(duplicate_content)
+
+
+def test_missing_transaction_id_is_rejected() -> None:
+    lines = FIXTURE.read_text().splitlines()
+    fields = lines[0].split(",")
+    values = lines[1].split(",")
+    values[fields.index("transaction_id")] = ""
+    invalid_content = "\n".join([lines[0], ",".join(values)]) + "\n"
+
+    with pytest.raises(ValueError, match="Missing transaction_id"):
+        parse_csv(invalid_content)
