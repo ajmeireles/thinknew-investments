@@ -47,3 +47,26 @@ The strategy boundary is intentionally open for:
 
 These methods must be implemented and qualified independently. Adding them must not
 change the canonical ledger or the FIFO audit trail.
+
+## Normalized-event bridge
+
+The FIFO boundary consumes normalized ledger events, not broker-specific rows. The
+bridge applies the following rules:
+
+- BUY events for the requested instrument and explicit pool become acquisition lots;
+- the original source transaction identifier is retained as the lot identifier when
+  available;
+- SELL events pass their absolute quantity to the selected cost-basis strategy;
+- event dates and quantities must be present and represented with exact Decimal
+  values;
+- events for another instrument are ignored by the instrument-scoped bridge;
+- TECHNICAL_MIGRATION events are rejected until transfer lineage is available.
+
+A technical migration must not be treated as a new acquisition: doing so could create
+an artificial cost basis and distort a later disposition. The future transfer-lineage
+model must link the outgoing and incoming custody events and preserve the original
+acquisition lots before migrations can participate in FIFO.
+
+This boundary keeps broker adapters and source formats outside the FIFO strategy.
+Trade Republic, bank APIs, manual entries and other providers must first produce the
+same normalized event contract.
