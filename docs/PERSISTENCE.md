@@ -30,7 +30,18 @@ The reversal process:
 5. is idempotent when requested again;
 6. refuses to proceed automatically when an event has already been externally synchronized.
 
-This is an auditable business reversal, not a destructive database delete. External systems require a separate reconciliation process.
+This is an auditable business reversal, not a destructive database delete.
+
+## External reversal confirmation
+
+The module src/investment_ledger/external_reversal.py records the outcome of an approved provider operation. It does not call a remote API.
+
+- REQUESTED records that a remote reversal was started.
+- FAILED or BLOCKED keeps the local event unchanged and stores the reason.
+- REVERSED is accepted only after the provider confirms success, then marks the local event VOIDED.
+- Repeating a confirmed reversal is idempotent.
+
+A provider adapter must be implemented and officially qualified before any remote reversal is enabled.
 
 ## Audit chain
 
@@ -47,6 +58,7 @@ Original source rows and original numeric text are preserved. Normalized values 
 - source withholding is stored separately from event net cash;
 - explicit zero withholding remains different from unknown withholding;
 - committed imports can be reversed without deleting evidence;
+- confirmed external reversals can be reflected locally;
 - the source document remains the evidence anchor.
 
 ## Current limitations
@@ -55,4 +67,5 @@ Original source rows and original numeric text are preserved. Normalized values 
 - portfolio, tenant and broker provisioning are outside this module;
 - source-document replacement/versioning is not implemented;
 - concurrent imports of the same new hash need a later concurrency test;
-- no Neon connection or Cloudflare Worker/API deployment is configured yet.
+- no Neon connection or Cloudflare Worker/API deployment is configured yet;
+- no Stock Events provider adapter or remote reversal endpoint has been qualified.
