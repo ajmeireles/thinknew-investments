@@ -6,6 +6,7 @@ from typing import Any
 
 
 REVERSAL_STATUSES = {"REQUESTED", "REVERSED", "FAILED", "BLOCKED"}
+REVERSAL_INITIATORS = {"USER", "SYSTEM", "PROVIDER"}
 
 
 def record_external_reversal(
@@ -15,6 +16,9 @@ def record_external_reversal(
     status: str,
     error: str | None = None,
     reason: str | None = None,
+    initiator: str | None = None,
+    requested_by: str | None = None,
+    remote_request_id: str | None = None,
 ) -> dict[str, Any]:
     """Record an external reversal state and close the local event on success."""
     if status not in REVERSAL_STATUSES:
@@ -23,6 +27,11 @@ def record_external_reversal(
         raise ValueError("FAILED reversal status requires an error")
     if status == "REVERSED" and not reason:
         raise ValueError("REVERSED reversal status requires a reason")
+    if status == "REQUESTED":
+        if initiator not in REVERSAL_INITIATORS:
+            raise ValueError("REQUESTED reversal requires a valid initiator")
+        if not reason:
+            raise ValueError("REQUESTED reversal requires a reason")
 
     with connection.transaction():
         record = connection.execute(
@@ -52,15 +61,26 @@ def record_external_reversal(
                 UPDATE external_sync_records
                 SET reversal_status = 'REQUESTED',
                     reversal_requested_at = now(),
+                    reversal_initiator = %s,
+                    reversal_requested_by = %s,
+                    reversal_request_reason = %s,
+                    reversal_remote_id = %s,
                     reversal_error = NULL
                 WHERE id = %s
                 """,
-                (external_sync_record_id,),
+                (
+                    initiator,
+                    requested_by,
+                    reason,
+                    remote_request_id,
+                    external_sync_record_id,
+                ),
             )
             return {
                 "external_sync_record_id": external_sync_record_id,
                 "status": "REQUESTED",
                 "event_voided": False,
+                "initiator": initiator,
             }
 
         if status == "REVERSED":
@@ -69,10 +89,14 @@ def record_external_reversal(
                 UPDATE external_sync_records
                 SET reversal_status = 'REVERSED',
                     reversed_at = now(),
-                    reversal_error = NULL
+                    reversal_error = NULL,
+                    reversal_initiator = COALESCE(reversal_initiator, %s),
+                    reversal_request_reason = COALESCE(
+                        reversal_request_reason, %s
+                    )
                 WHERE id = %s
                 """,
-                (external_sync_record_id,),
+                (initiator, reason, external_sync_record_id),
             )
             connection.execute(
                 """
