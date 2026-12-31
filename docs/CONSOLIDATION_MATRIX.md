@@ -56,7 +56,7 @@ This document records the read-only reconciliation of the development PR chain a
 ## Known risks to resolve before integration
 
 1. PostgreSQL integration tests still have a schema lifecycle dependency; the CI workflow executes schema bootstrap first, but test isolation should be improved in a later bounded increment.
-2. `build_calculation_run_snapshot()` accumulates `remaining_lots` from each allocation result. A multi-sale test must distinguish per-operation state from final state before this is treated as a stable contract.
+2. `build_calculation_run_snapshot()` previously accumulated `remaining_lots` from each allocation result. This was corrected in the consolidation workbench: `operation_states` now preserves per-sale states and `remaining_lots` is the final state. The multi-sale regression is covered by CI.
 3. Generic persistence does not yet replay service-period links, correction records or income-distribution details from a generic imported document.
 4. The current branch contains unrelated historical concerns in one Draft PR. No new feature should be added until the consolidation boundary is decided.
 
