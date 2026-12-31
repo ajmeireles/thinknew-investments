@@ -2,10 +2,14 @@ import json
 import os
 import subprocess
 import sys
+from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from uuid import uuid4
 
 import pytest
+from psycopg import sql
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 from investment_ledger.migrations import apply_migrations
 
@@ -15,13 +19,106 @@ MIGRATIONS_DIR = Path(__file__).parents[1] / "db" / "migrations"
 REPOSITORY_ROOT = Path(__file__).parents[1]
 
 
-def _create_role(connection, name: str, bypass_rls: bool) -> None:
-    connection.execute(f"DROP ROLE IF EXISTS {name}")
-    bypass = "BYPASSRLS" if bypass_rls else "NOBYPASSRLS"
-    connection.execute(f"CREATE ROLE {name} LOGIN PASSWORD 'test-password' {bypass}")
-    connection.execute("GRANT CONNECT ON DATABASE investments_test TO " + name)
-    connection.execute("GRANT USAGE ON SCHEMA public, app TO " + name)
-    connection.execute("GRANT SELECT ON ALL TABLES IN SCHEMA public TO " + name)
+@dataclass
+class _IsolatedDatabase:
+    admin_url: str
+    database_url: str
+    database_name: str
+    roles: list[str] = field(default_factory=list)
+
+
+@pytest.fixture
+def isolated_database():
+    source_url = os.getenv("TEST_DATABASE_URL")
+    if not source_url:
+        pytest.skip("TEST_DATABASE_URL is not configured")
+
+    source_info = conninfo_to_dict(source_url)
+    source_database = source_info.get("dbname")
+    if source_database != "investments_test":
+        raise RuntimeError(
+            "destructive integration test requires TEST_DATABASE_URL to target "
+            "the isolated investments_test database"
+        )
+
+    temporary_name = "thinknew_remediation_" + uuid4().hex[:16]
+    admin_info = dict(source_info)
+    temporary_info = dict(source_info)
+    temporary_info["dbname"] = temporary_name
+    temporary_url = make_conninfo(**temporary_info)
+
+    with psycopg.connect(source_url, autocommit=True) as admin:
+        admin.execute(
+            sql.SQL("CREATE DATABASE {}").format(sql.Identifier(temporary_name))
+        )
+        isolated = _IsolatedDatabase(
+            admin_url=source_url,
+            database_url=temporary_url,
+            database_name=temporary_name,
+        )
+        try:
+            yield isolated
+        finally:
+            try:
+                with psycopg.connect(temporary_url, autocommit=True) as cleanup:
+                    for role in isolated.roles:
+                        cleanup.execute(
+                            sql.SQL("DROP OWNED BY {}").format(sql.Identifier(role))
+                        )
+            finally:
+                for role in isolated.roles:
+                    admin.execute(
+                        sql.SQL("REVOKE ALL PRIVILEGES ON DATABASE {} FROM {}").format(
+                            sql.Identifier(temporary_name),
+                            sql.Identifier(role),
+                        )
+                    )
+                admin.execute(
+                    sql.SQL("DROP DATABASE {} WITH (FORCE)").format(
+                        sql.Identifier(temporary_name)
+                    )
+                )
+                for role in isolated.roles:
+                    admin.execute(
+                        sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(role))
+                    )
+
+
+def _create_role(connection, database_name: str, name: str, bypass_rls: bool) -> None:
+    bypass = sql.SQL("BYPASSRLS") if bypass_rls else sql.SQL("NOBYPASSRLS")
+    connection.execute(
+        sql.SQL("CREATE ROLE {} LOGIN PASSWORD %s {}").format(
+            sql.Identifier(name),
+            bypass,
+        ),
+        ("test-password",),
+    )
+    connection.execute(
+        sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(
+            sql.Identifier(database_name),
+            sql.Identifier(name),
+        )
+    )
+
+
+def _grant_audit_select(connection, role: str) -> None:
+    connection.execute(
+        sql.SQL("GRANT USAGE ON SCHEMA public, app TO {}").format(
+            sql.Identifier(role)
+        )
+    )
+    connection.execute(
+        sql.SQL("GRANT SELECT ON ALL TABLES IN SCHEMA public TO {}").format(
+            sql.Identifier(role)
+        )
+    )
+
+
+def _role_url(database_url: str, role: str) -> str:
+    role_info = conninfo_to_dict(database_url)
+    role_info["user"] = role
+    role_info["password"] = "test-password"
+    return make_conninfo(**role_info)
 
 
 def _run_cli(database_url: str, payload: list[dict]):
@@ -44,14 +141,8 @@ def _run_cli(database_url: str, payload: list[dict]):
         )
 
 
-def test_cli_exercises_allowed_and_denied_roles_end_to_end():
-    database_url = os.getenv("TEST_DATABASE_URL")
-    if not database_url:
-        pytest.skip("TEST_DATABASE_URL is not configured")
-
-    with psycopg.connect(database_url, autocommit=True) as setup:
-        setup.execute("DROP SCHEMA public CASCADE")
-        setup.execute("CREATE SCHEMA public")
+def test_cli_exercises_isolated_database_and_roles_end_to_end(isolated_database):
+    with psycopg.connect(isolated_database.database_url, autocommit=True) as setup:
         apply_migrations(setup, MIGRATIONS_DIR)
 
         tenant_id = setup.execute(
@@ -104,12 +195,24 @@ def test_cli_exercises_allowed_and_denied_roles_end_to_end():
             ),
         ).fetchone()[0]
 
-        allowed_role = "remediation_cli_allowed"
-        denied_role = "remediation_cli_denied"
-        _create_role(setup, allowed_role, bypass_rls=True)
-        _create_role(setup, denied_role, bypass_rls=False)
+        allowed_role = "remediation_cli_allowed_" + uuid4().hex[:8]
+        denied_role = "remediation_cli_denied_" + uuid4().hex[:8]
+        _create_role(
+            setup,
+            isolated_database.database_name,
+            allowed_role,
+            bypass_rls=True,
+        )
+        _create_role(
+            setup,
+            isolated_database.database_name,
+            denied_role,
+            bypass_rls=False,
+        )
+        _grant_audit_select(setup, allowed_role)
+        _grant_audit_select(setup, denied_role)
+        isolated_database.roles.extend((allowed_role, denied_role))
 
-    base_url = database_url.replace("postgres:postgres@", "{}:test-password@")
     payload = [
         {
             "portfolio_id": str(portfolio_id),
@@ -121,17 +224,33 @@ def test_cli_exercises_allowed_and_denied_roles_end_to_end():
         }
     ]
 
-    try:
-        allowed = _run_cli(base_url.format(allowed_role), payload)
-        assert allowed.returncode == 0, allowed.stderr
-        assert json.loads(allowed.stdout)[0]["status"] == "READY"
+    allowed_url = _role_url(isolated_database.database_url, allowed_role)
+    allowed = _run_cli(allowed_url, payload)
+    assert allowed.returncode == 0, allowed.stderr
+    assert json.loads(allowed.stdout)[0]["status"] == "READY"
 
-        denied = _run_cli(base_url.format(denied_role), payload)
-        assert denied.returncode != 0
-        assert "BYPASSRLS" in denied.stderr
-    finally:
-        with psycopg.connect(database_url, autocommit=True) as cleanup:
-            cleanup.execute("DROP OWNED BY " + allowed_role)
-            cleanup.execute("DROP OWNED BY " + denied_role)
-            cleanup.execute("DROP ROLE IF EXISTS " + allowed_role)
-            cleanup.execute("DROP ROLE IF EXISTS " + denied_role)
+    with psycopg.connect(allowed_url, autocommit=True) as role_connection:
+        assert role_connection.execute("SELECT current_user").fetchone() == (
+            allowed_role,
+        )
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            role_connection.execute(
+                "INSERT INTO tenants (name) VALUES (%s)",
+                ("must fail",),
+            )
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            role_connection.execute(
+                "UPDATE portfolios SET display_name = %s WHERE id = %s",
+                ("must fail", portfolio_id),
+            )
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            role_connection.execute(
+                "DELETE FROM portfolios WHERE id = %s",
+                (portfolio_id,),
+            )
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            role_connection.execute("CREATE TABLE must_fail (id integer)")
+
+    denied = _run_cli(_role_url(isolated_database.database_url, denied_role), payload)
+    assert denied.returncode != 0
+    assert "BYPASSRLS" in denied.stderr
