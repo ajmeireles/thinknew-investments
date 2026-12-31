@@ -25,14 +25,15 @@ The command does not modify data and must be run before any remediation.
 ## Step 2: explicit remediation dry-run
 
 Create a private JSON file outside the public repository. Do not put personal
-financial data or identifiers in GitHub. Each item must contain:
+financial data or identifiers in GitHub. All four identifiers must be canonical
+UUID strings. Each item must contain exactly:
 
     [
       {
-        "portfolio_id": "portfolio-id",
-        "tenant_id": "tenant-id",
-        "subject_id": "subject-id",
-        "financial_account_id": "account-id",
+        "portfolio_id": "00000000-0000-0000-0000-000000000001",
+        "tenant_id": "00000000-0000-0000-0000-000000000002",
+        "subject_id": "00000000-0000-0000-0000-000000000003",
+        "financial_account_id": "00000000-0000-0000-0000-000000000004",
         "evidence": "source document reference",
         "reason": "review decision"
       }
@@ -42,10 +43,12 @@ Validate the proposed mappings:
 
     python scripts/validate_portfolio_remediations.py /private/path/remediations.json
 
-The command performs only SELECT queries and requires the same dedicated
-privileged read-only role with BYPASSRLS. Exit code 0 means every mapping is
-READY. Exit code 2 means at least one mapping is BLOCKED and no write operation
-is permitted.
+The command establishes SET TRANSACTION READ ONLY, verifies that the
+transaction remains read-only, and requires a dedicated privileged role with
+BYPASSRLS. That role must be configured outside the repository with SELECT-only
+permissions and must not be used by the application. Exit code 0 means every
+mapping is READY. Exit code 2 means invalid input or at least one mapping is
+BLOCKED; no write operation is permitted.
 
 The validator blocks missing values, duplicate portfolio mappings, unknown
 portfolios, cross-tenant references, and subject/account mismatches. A READY
