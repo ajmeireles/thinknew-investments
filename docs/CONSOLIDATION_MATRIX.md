@@ -1,0 +1,78 @@
+# Consolidation Matrix
+
+## Purpose
+
+This document records the read-only reconciliation of the development PR chain against the `main` baseline. It is a planning and traceability artefact; it does not authorize a merge, branch rewrite, database reset or production deployment.
+
+## Verified references
+
+- Repository: `ajmeireles/thinknew-investments`
+- `main`: `d536a50544cf5300820c54218d0dcb5d06714961`
+- Current development head: `341e62747a7da640482b2abd1a6e03be7669c9bf`
+- Active Draft PR: [#16](https://github.com/ajmeireles/thinknew-investments/pull/16)
+- PR #16 delta from its base: 118 commits, 58 files, 2,276 additions and 601 deletions
+- Full accumulated delta from `main`: 231 commits and 85 files
+
+## Pull-request chain
+
+| PR | Responsibility | Base branch | Head branch | Disposition |
+|---:|---|---|---|---|
+| 1 | Tenant account integrity and FIFO pool scope | `main` | `fix/multitenant-fifo-integrity` | Preserve |
+| 2 | Tenant RLS and transaction context | `fix/multitenant-fifo-integrity` | `feat/tenant-rls-context` | Preserve |
+| 3 | Read-only portfolio integrity audit | `feat/tenant-rls-context` | `feat/portfolio-backfill-audit` | Preserve as audit tooling |
+| 4 | Portfolio remediation dry-run | `feat/portfolio-backfill-audit` | `feat/portfolio-remediation-dry-run` | Preserve security checks |
+| 5 | Remediation audit coverage | `feat/portfolio-remediation-dry-run` | `feat/portfolio-remediation-cli-audit` | Consolidate with remediation tests |
+| 6 | Isolated remediation test database | `feat/portfolio-remediation-cli-audit` | `feat/portfolio-remediation-test-isolation` | Preserve lifecycle safeguards |
+| 7 | Cleanup and connection hardening | `feat/portfolio-remediation-test-isolation` | `feat/portfolio-remediation-cleanup-hardening` | Preserve, simplify fixtures later |
+| 8 | Portugal-first product scope | `feat/portfolio-remediation-cleanup-hardening` | `docs/portugal-first-global-ready` | Move to canonical scope documentation |
+| 9 | Duplicate Trade Republic identifiers | `docs/portugal-first-global-ready` | `feat/trade-republic-duplicate-validation` | Preserve adapter validation |
+| 10 | Trade Republic reconciliation report | `feat/trade-republic-duplicate-validation` | `feat/trade-republic-reconciliation-report` | Preserve reconciliation contract |
+| 11 | Opening and closing cash balances | `feat/trade-republic-reconciliation-report` | `feat/reconciliation-opening-closing-balances` | Preserve as optional reconciliation |
+| 12 | Referral event subtype | `feat/reconciliation-opening-closing-balances` | `feat/referral-event-subtype` | Preserve independent event subtype |
+| 13 | Source transaction identifiers | `feat/referral-event-subtype` | `fix/trade-republic-fixture-column-alignment` | Preserve provenance |
+| 14 | Source adapter version | `fix/trade-republic-fixture-column-alignment` | `feat/source-adapter-version-provenance` | Preserve provenance contract |
+| 15 | Malformed CSV rejection | `feat/source-adapter-version-provenance` | `feat/trade-republic-csv-shape-validation` | Preserve parser boundary |
+| 16 | FIFO, transfers, evidence and calculation snapshots | `feat/trade-republic-csv-shape-validation` | `feat/fifo-normalized-event-bridge` | Consolidation candidate; freeze scope |
+
+## Functional reconciliation
+
+| Capability | Evidence in development line | Consolidation decision |
+|---|---|---|
+| Multi-tenant integrity | Migrations 015–017 and tests | Preserve |
+| FIFO pool isolation | Explicit pool key and FIFO tests | Preserve |
+| Trade Republic parsing | Adapter tests and malformed-row validation | Preserve as an adapter |
+| Source provenance | Source identifiers, adapter version and timestamps | Preserve |
+| Cash reconciliation | Optional opening/closing balance contract | Preserve, without tax interpretation |
+| Transfer lineage | Migrations 020 and transfer tests | Preserve |
+| Calculation snapshots | Migrations 021 and immutable snapshot tests | Preserve, but validate multiple-sale remaining-lot semantics |
+| Provider service periods | Migrations 022–023 and event assignment | Preserve as factual context |
+| Documentary evidence | Migration 024 and evidence links | Preserve |
+| Manual corrections | Migration 025 and correction snapshots | Preserve as audit history, not as a frontend |
+| Dividend distribution details | Migration 026 and quantity/per-unit records | Preserve as factual data |
+| Child-table RLS | Migration 027 and tenant-isolation test | Preserve |
+| Generic persistence completeness | Does not yet persist all child structures | Keep explicitly incomplete; do not claim end-to-end support |
+| External Stock Events writes | Not production-qualified | Keep out of the consolidation acceptance criteria |
+
+## Known risks to resolve before integration
+
+1. PostgreSQL integration tests still have a schema lifecycle dependency; the CI workflow executes schema bootstrap first, but test isolation should be improved in a later bounded increment.
+2. `build_calculation_run_snapshot()` accumulates `remaining_lots` from each allocation result. A multi-sale test must distinguish per-operation state from final state before this is treated as a stable contract.
+3. Generic persistence does not yet replay service-period links, correction records or income-distribution details from a generic imported document.
+4. The current branch contains unrelated historical concerns in one Draft PR. No new feature should be added until the consolidation boundary is decided.
+
+## Neon development state verified read-only
+
+The persistent development database was checked without mutation:
+
+- 27 migrations recorded;
+- latest migration: `027_enable_child_financial_table_rls.sql`;
+- 19 public tables;
+- 16 tenant RLS tables;
+- 357 financial events;
+- 357 source records.
+
+The Neon database is not being reset. A reset would only be considered after a documented integrity check demonstrated unrecoverable corruption or an explicitly approved replacement plan.
+
+## Next controlled step
+
+Prepare a consolidation candidate from the verified development line, preserving migration files and historical PRs. Before any branch or file mutation, define the acceptance checklist and the exact scope of the candidate. No merge, production deployment, external synchronization or fiscal certification is authorized by this matrix.
