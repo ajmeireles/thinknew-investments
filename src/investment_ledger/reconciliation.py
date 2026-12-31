@@ -6,6 +6,8 @@ from collections import Counter, defaultdict
 from decimal import Decimal
 from typing import Any
 
+from investment_ledger.ledger_records import TAX_RELEVANT_EVENT_TYPES
+
 
 SUM_FIELDS = (
     "gross_amount",
