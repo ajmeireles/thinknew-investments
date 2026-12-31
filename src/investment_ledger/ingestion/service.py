@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from investment_ledger.ingestion.contracts import (
@@ -21,9 +22,11 @@ def ingest_source(
     source_content: str | bytes,
     source_value: Any,
     source_filename: str | None = None,
+    provenance: Mapping[str, str | None] | None = None,
 ) -> dict[str, Any]:
     """Normalize and persist one source through its adapter."""
     require_source_adapter(adapter)
+    provenance = provenance or {}
     events = list(adapter.normalize(source_value))
     records = build_ledger_records(
         events,
@@ -37,6 +40,11 @@ def ingest_source(
         source_filename=source_filename,
         source_content=source_content,
         records=records,
+        source_kind=adapter.source_kind,
+        source_system=provenance.get("source_system", adapter.source_code),
+        entered_by=provenance.get("entered_by"),
+        entry_reason=provenance.get("entry_reason"),
+        source_reference=provenance.get("source_reference"),
     )
     return {
         **result,
