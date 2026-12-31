@@ -63,6 +63,20 @@ def _raw_numeric_fields(row: dict[str, str]) -> dict[str, str]:
     }
 
 
+def _fx_rate_timestamp(row: dict[str, str]) -> str | None:
+    """Keep an explicit source FX timestamp when the export provides one."""
+    for field in (
+        "fx_rate_timestamp",
+        "exchange_rate_timestamp",
+        "fx_rate_date",
+        "exchange_rate_date",
+    ):
+        value = row.get(field)
+        if value not in (None, ""):
+            return value
+    return None
+
+
 def normalize_row(row: dict[str, str]) -> dict[str, Any]:
     missing = REQUIRED_COLUMNS.difference(row)
     if missing:
@@ -96,6 +110,7 @@ def normalize_row(row: dict[str, str]) -> dict[str, Any]:
         "original_amount": _decimal(row.get("original_amount")),
         "original_currency": row.get("original_currency") or None,
         "fx_rate": _decimal(row.get("fx_rate")),
+        "fx_rate_timestamp": _fx_rate_timestamp(row),
         "tax_status": (
             "CONFIRMED_WITHHOLDING"
             if source_tax is not None and source_tax > 0
