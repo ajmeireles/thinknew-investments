@@ -7,6 +7,8 @@ import io
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from investment_ledger.currency import normalize_currency_code
+
 
 EVENT_MAP = {
     "BUY": "BUY",
@@ -93,7 +95,7 @@ def normalize_row(row: dict[str, str]) -> dict[str, Any]:
         "source_category": row.get("category") or None,
         "event_type": event_type,
         "date": row.get("date") or None,
-        "currency": row.get("currency") or None,
+        "currency": normalize_currency_code(row.get("currency")),
         "asset_class": row.get("asset_class") or None,
         "instrument_isin": row.get("symbol") or None,
         "instrument_name": row.get("name") or None,
@@ -108,7 +110,10 @@ def normalize_row(row: dict[str, str]) -> dict[str, Any]:
         ),
         "fee_amount": _withholding(row.get("fee")),
         "original_amount": _decimal(row.get("original_amount")),
-        "original_currency": row.get("original_currency") or None,
+        "original_currency": normalize_currency_code(
+            row.get("original_currency"),
+            field="original_currency",
+        ),
         "fx_rate": _decimal(row.get("fx_rate")),
         "fx_rate_timestamp": _fx_rate_timestamp(row),
         "tax_status": (
