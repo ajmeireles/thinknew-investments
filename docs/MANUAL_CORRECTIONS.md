@@ -25,10 +25,22 @@ For the Trade Republic interest event dated 2026-10-01:
 This is a manual evidence supplementation, not a new transaction and not a sale.
 The correction does not change the original CSV values.
 
+## Manual 28 percent correction
+
+Following the Product Owner's instruction, the post-migration interest events
+without individual payout PDFs were corrected using the 28 percent calculation
+shown by the supplied Portuguese-branch payout:
+
+- 2026-11-01: net EUR 18.41 -> gross EUR 25.57, withholding EUR 7.16.
+- 2026-12-01: net EUR 18.21 -> gross EUR 25.29, withholding EUR 7.08.
+
+These two records are marked MANUAL_CALCULATION, not documentary confirmation.
+The supplied October PDF is a method reference; it is not evidence that the
+November or December amounts appeared on the same PDF.
+
 ## Safety rules
 
 - A blank source tax field remains distinguishable from an explicit zero.
 - A correction requires a reason and preserves before/after snapshots.
-- The system must not invent gross or withholding values for other interest events.
-- Events from 2026-11-01 and 2026-12-01 remain pending documentary evidence in
-  the current development fixture.
+- Manual calculation must be labelled separately from direct documentary evidence.
+- Every corrected event must satisfy gross minus withholding equals net.
