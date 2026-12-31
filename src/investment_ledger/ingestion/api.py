@@ -30,13 +30,13 @@ class JsonApiAdapter:
     def normalize(self, source: Mapping[str, Any]) -> list[Mapping[str, Any]]:
         payload = source.get(self._records_key)
         if not isinstance(payload, list):
-            raise ValueError(
+            raise TypeError(
                 f"API payload must contain a list at {self._records_key!r}"
             )
 
         normalized = []
         for index, record in enumerate(payload, start=1):
             if not isinstance(record, Mapping):
-                raise ValueError(f"API record {index} must be an object")
+                raise TypeError(f"API record {index} must be an object")
             normalized.append(dict(self._normalizer(record)))
         return normalized
