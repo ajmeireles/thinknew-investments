@@ -127,3 +127,34 @@ def test_invalid_source_currency_is_rejected_at_ingestion() -> None:
         assert "currency" in str(exc)
     else:
         raise AssertionError("invalid source currency was accepted")
+
+
+def test_explicit_event_timestamp_requires_timezone() -> None:
+    row = {
+        "date": "2026-01-01",
+        "event_timestamp": "2026-01-01T14:30:00Z",
+        "type": "BUY",
+        "amount": "-10.00",
+        "currency": "EUR",
+        "transaction_id": "timestamp-001",
+    }
+
+    assert normalize_row(row)["event_timestamp"] == row["event_timestamp"]
+
+
+def test_naive_event_timestamp_is_not_silently_interpreted() -> None:
+    row = {
+        "date": "2026-01-01",
+        "event_timestamp": "2026-01-01T14:30:00",
+        "type": "BUY",
+        "amount": "-10.00",
+        "currency": "EUR",
+        "transaction_id": "timestamp-002",
+    }
+
+    try:
+        normalize_row(row)
+    except ValueError as exc:
+        assert "timezone" in str(exc)
+    else:
+        raise AssertionError("naive timestamp was accepted")
