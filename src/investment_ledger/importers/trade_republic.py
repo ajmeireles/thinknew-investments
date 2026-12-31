@@ -202,6 +202,19 @@ def parse_csv(content: str) -> list[dict[str, Any]]:
     events: list[dict[str, Any]] = []
     seen_transaction_ids: dict[str, int] = {}
     for row_number, row in enumerate(reader, start=2):
+        if None in row:
+            raise ValueError(
+                f"Unexpected extra CSV columns at Trade Republic row {row_number}"
+            )
+        missing_required = [
+            field for field in REQUIRED_COLUMNS if row.get(field) is None
+        ]
+        if missing_required:
+            raise ValueError(
+                f"Missing required CSV values at Trade Republic row "
+                f"{row_number}: {sorted(missing_required)}"
+            )
+
         transaction_id = (row.get("transaction_id") or "").strip()
         if transaction_id:
             previous_row = seen_transaction_ids.get(transaction_id)
