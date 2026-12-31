@@ -46,3 +46,10 @@ The fixture uses clearly synthetic identifiers and must not be interpreted as re
 - Production data and production credentials are out of scope.
 - Cloudflare is not required for this phase.
 - Any future application connection must use a restricted secret; credentials must never be committed.
+
+
+## CI and application boundaries
+
+GitHub Actions uses a fresh PostgreSQL service container for each integration run. Migrations are applied from `db/migrations/` and the container is destroyed afterwards. Neon is the persistent development inspection environment; it is not a replacement for version-controlled migrations.
+
+The future application path is `client -> Cloudflare Worker/API -> Cloudflare Hyperdrive -> Neon PostgreSQL`. It is not required for the current phase. Any application connection must use a restricted secret, separate from CI and production credentials. Personalized financial responses must not be cached as shared responses, and real source files remain outside this public repository.
