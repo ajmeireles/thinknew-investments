@@ -11,6 +11,10 @@ from typing import Any
 from investment_ledger.currency import normalize_currency_code
 
 
+EVENT_SUBTYPE_MAP = {
+    "REFERRAL": "REFERRAL_BONUS",
+}
+
 EVENT_MAP = {
     "BUY": "BUY",
     "SELL": "SELL",
@@ -146,6 +150,7 @@ def normalize_row(row: dict[str, str]) -> dict[str, Any]:
         "source_type": source_type,
         "source_category": row.get("category") or None,
         "event_type": event_type,
+        "event_subtype": EVENT_SUBTYPE_MAP.get(source_type),
         "date": row.get("date") or None,
         "event_timestamp": _event_timestamp(row),
         "currency": normalize_currency_code(row.get("currency")),
