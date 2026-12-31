@@ -1,4 +1,6 @@
 import os
+
+import pytest
 from datetime import date
 from pathlib import Path
 from uuid import uuid4
@@ -104,6 +106,14 @@ def test_calculation_snapshot_is_persisted_without_mutating_events():
 
         assert result["run_id"] == str(run_id)
         assert result["status"] == "COMPLETED"
+
+        with pytest.raises(ValueError, match="immutable"):
+            persist_calculation_snapshot(
+                connection,
+                tenant_id=str(tenant_id),
+                run_id=str(run_id),
+                snapshot=snapshot,
+            )
         stored = connection.execute(
             """
             SELECT status, input_event_ids, result_snapshot, completed_at
