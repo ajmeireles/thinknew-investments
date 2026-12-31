@@ -40,14 +40,52 @@ def test_trade_republic_import_service_persists_fixture():
             """,
             ("TRADE_REPUBLIC_TEST", "Trade Republic test"),
         ).fetchone()[0]
+        subject_id = connection.execute(
+            """
+            INSERT INTO tax_subjects (tenant_id, subject_type, legal_name)
+            VALUES (%s, %s, %s)
+            RETURNING id
+            """,
+            (tenant_id, "INDIVIDUAL", "Import test person"),
+        ).fetchone()[0]
+        financial_account_id = connection.execute(
+            """
+            INSERT INTO financial_accounts
+                (
+                    tenant_id, subject_id, broker_id, account_type,
+                    account_jurisdiction, external_account_id
+                )
+            VALUES (%s, %s, %s, %s, %s, %s)
+            RETURNING id
+            """,
+            (
+                tenant_id,
+                subject_id,
+                broker_id,
+                "TAXABLE_BROKERAGE",
+                "PT",
+                "account-import-001",
+            ),
+        ).fetchone()[0]
         portfolio_id = connection.execute(
             """
             INSERT INTO portfolios
-                (tenant_id, broker_id, external_account_id, display_name, base_currency)
-            VALUES (%s, %s, %s, %s, %s)
+                (
+                    tenant_id, broker_id, external_account_id, display_name,
+                    base_currency, subject_id, financial_account_id
+                )
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
             RETURNING id
             """,
-            (tenant_id, broker_id, "account-import-001", "Import test", "EUR"),
+            (
+                tenant_id,
+                broker_id,
+                "account-import-001",
+                "Import test",
+                "EUR",
+                subject_id,
+                financial_account_id,
+            ),
         ).fetchone()[0]
 
         result = import_trade_republic(
