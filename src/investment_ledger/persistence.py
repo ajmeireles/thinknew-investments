@@ -172,6 +172,7 @@ def persist_document(
                         quantity, unit_price, gross_amount, fee_amount,
                         source_withholding_amount, domestic_tax_amount, net_amount,
                         currency, original_amount, original_currency, fx_rate,
+                        fx_rate_source, fx_rate_timestamp,
                         raw_numeric_fields, normalization_warnings
                     )
                 VALUES (
@@ -180,7 +181,7 @@ def persist_document(
                     %s, %s, %s, %s,
                     %s, %s, %s,
                     %s, %s, %s, %s,
-                    %s, %s
+                    %s, %s, %s, %s
                 )
                 """,
                 (
@@ -208,6 +209,8 @@ def persist_document(
                         field="original_currency",
                     ),
                     event_data.get("fx_rate"),
+                    event_data.get("fx_rate_source"),
+                    event_data.get("fx_rate_timestamp"),
                     json.dumps(event_data.get("raw_numeric_fields", {})),
                     json.dumps(event_data.get("normalization_warnings", [])),
                 ),
