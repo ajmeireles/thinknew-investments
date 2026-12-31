@@ -13,31 +13,31 @@ Use the following order:
 3. Original source documents and their registered hashes;
 4. Chat messages only as coordination context.
 
-If these sources conflict, the chat must not override the repository, database or source evidence.
+If sources conflict, the chat must not override GitHub, Neon or source evidence.
+
+## Canonical continuity documents
+
+Start with:
+
+1. [AGENTS.md](../AGENTS.md)
+2. [CONTRIBUTING.md](../CONTRIBUTING.md)
+3. [docs/STATUS.md](STATUS.md)
+4. [docs/DECISIONS.md](DECISIONS.md)
+5. [docs/VALIDATION.md](VALIDATION.md)
+
+Then read the relevant domain documents, the active Draft PR and the current CI state.
 
 ## Required startup procedure
 
 Before making a change, the continuing agent must:
 
-1. read README.md and the relevant files in docs/;
-2. inspect the active Draft PR and its current HEAD;
-3. inspect the latest commits and CI status;
+1. recover the canonical continuity documents;
+2. verify the actual branch, commit and active Draft PR;
+3. inspect the latest CI runs and available evidence;
 4. identify the current migration state before touching Neon;
-5. distinguish completed work, open findings, pending decisions and authorised next steps;
+5. distinguish completed work, open findings, pending decisions and authorized next steps;
 6. avoid repeating completed work;
 7. avoid inventing decisions that are not recorded in GitHub.
-
-## Current development checkpoint
-
-- Repository: ajmeireles/thinknew-investments
-- Active development PR: #16
-- Active branch: feat/fifo-normalized-event-bridge
-- Base branch: feat/trade-republic-csv-shape-validation
-- The PR is Draft and must not be merged without explicit Product Owner authorization.
-- The current milestone connects normalized events to the provider-neutral FIFO boundary and preserves documentary evidence, corrections and dividend distribution details.
-- Neon is the persistent development database. Versioned migrations remain the schema source of truth.
-
-The active PR and latest repository state must always be re-read because this checkpoint can become stale after subsequent commits.
 
 ## Decision boundaries
 
@@ -45,12 +45,12 @@ The continuing agent must not create business rules or analytical interpretation
 
 Before implementing a new interpretation:
 
-1. investigate the technical and domain alternatives;
+1. investigate the relevant technical and domain alternatives;
 2. record evidence and limitations;
 3. present the alternatives to the Product Owner;
 4. wait for an explicit decision;
 5. implement the chosen interpretation in the appropriate analytical, tax or presentation layer;
-6. preserve the canonical facts unchanged.
+6. preserve canonical facts unchanged.
 
 ## Data-model principle
 
@@ -58,7 +58,7 @@ The canonical database preserves provider-neutral facts. Analytical calculations
 
 ## Handoff requirement
 
-Every meaningful increment must update the repository with:
+Every meaningful increment must update [docs/STATUS.md](STATUS.md) with:
 
 - the exact commit;
 - changed files and purpose;
@@ -79,5 +79,5 @@ A continuing agent must not:
 - change production resources;
 - expose credentials;
 - overwrite original financial evidence;
-- apply tax or analytical assumptions without an explicit decision;
+- apply tax or analytical assumptions without explicit approval;
 - run destructive database operations without confirming the target and authorization.
