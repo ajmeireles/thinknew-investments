@@ -69,3 +69,23 @@ def test_adapter_rejects_empty_scope_identifiers():
         assert "portfolio_id" in str(exc)
     else:
         raise AssertionError("Expected empty portfolio_id to be rejected")
+
+
+def test_adapter_preserves_transfer_lineage_fields():
+    event = {
+        "event_type": "TRANSFER_OUT",
+        "transfer_lineage_id": "transfer-001",
+        "transfer_role": "TRANSFER_OUT",
+        "date": "2026-01-01",
+        "quantity": Decimal(1),
+        "currency": "EUR",
+    }
+
+    records = build_ledger_records(
+        [event],
+        portfolio_id="portfolio-001",
+        source_document_id="document-001",
+    )
+
+    assert records[0]["financial_event"]["transfer_lineage_id"] == "transfer-001"
+    assert records[0]["financial_event"]["transfer_role"] == "TRANSFER_OUT"
