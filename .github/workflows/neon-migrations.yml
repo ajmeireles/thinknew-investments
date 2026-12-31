@@ -1,0 +1,25 @@
+name: Apply Neon development migrations
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  migrate-development:
+    runs-on: ubuntu-latest
+    environment: development
+    env:
+      DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install migration dependencies
+        run: python -m pip install "psycopg[binary]>=3.2"
+      - name: Validate secret presence
+        run: test -n "$DATABASE_URL"
+      - name: Apply versioned migrations
+        run: python scripts/apply_migrations.py
