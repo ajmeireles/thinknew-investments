@@ -39,6 +39,7 @@ def test_document_persistence_is_transactional_and_idempotent():
             "003_add_document_reversal.sql",
             "004_add_external_reversal_state.sql",
             "005_add_reversal_request_origin.sql",
+            "006_add_source_provenance.sql",
         ]
 
         tenant_id = connection.execute(
@@ -74,6 +75,9 @@ def test_document_persistence_is_transactional_and_idempotent():
             source_filename="fixture.csv",
             source_content=source_content,
             records=records,
+            source_kind="BROKER_FILE_CSV",
+            source_system="trade_republic",
+            source_reference="fixture-trade-republic",
         )
         second = persist_document(
             connection,
@@ -88,6 +92,18 @@ def test_document_persistence_is_transactional_and_idempotent():
         assert first["event_count"] == 10
         assert second["inserted"] is False
         assert second["source_document_id"] == first["source_document_id"]
+        assert connection.execute(
+            """
+            SELECT source_kind, source_system, source_reference
+            FROM source_documents
+            WHERE id = %s
+            """,
+            (first["source_document_id"],),
+        ).fetchone() == (
+            "BROKER_FILE_CSV",
+            "trade_republic",
+            "fixture-trade-republic",
+        )
 
         counts = {
             table: connection.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
@@ -144,6 +160,8 @@ def test_document_persistence_is_transactional_and_idempotent():
                     source_filename="concurrent-fixture.csv",
                     source_content=concurrent_content,
                     records=records,
+                    source_kind="BROKER_FILE_CSV",
+                    source_system="trade_republic",
                 )
 
         with ThreadPoolExecutor(max_workers=2) as executor:
@@ -151,9 +169,9 @@ def test_document_persistence_is_transactional_and_idempotent():
 
         assert sum(result["inserted"] for result in concurrent_results) == 1
         assert sum(not result["inserted"] for result in concurrent_results) == 1
-        assert {
-            result["source_document_id"] for result in concurrent_results
-        }.__len__() == 1
+        assert len(
+            {result["source_document_id"] for result in concurrent_results}
+        ) == 1
         assert connection.execute(
             "SELECT count(*) FROM source_documents"
         ).fetchone() == (2,)
