@@ -51,3 +51,16 @@ Read the current repository and Neon state, identify one small justified increme
 ## Handoff procedure
 
 At session end, update this checkpoint with the exact commit, changed files, tests and CI evidence, Neon state when applicable, limitations, pending decisions and next permitted task. Never claim a test or deployment that was not actually executed.
+
+
+## Documentation consolidation
+
+The documentation set was reduced by consolidating overlapping operational guidance:
+
+- import, adapter, Trade Republic mapping, CLI, reconciliation and reporting guidance now lives in `docs/IMPORT_PIPELINE.md`;
+- CI, Neon and application-boundary guidance now lives in `docs/DEVELOPMENT_DATABASE.md`;
+- fiscal profiles and policy-run guidance now lives in `docs/TAX_MODEL.md`.
+
+The redundant documents were removed. Domain documents with distinct responsibilities remain separate. No financial records or Neon data were deleted.
+
+Latest completed CI after the consolidation: run 53047327729, both `test` and `postgres-integration` successful on commit `b723519af7062d7a4291fdb684ed38a9150c6136`.
