@@ -55,7 +55,14 @@ jobs:
           print("Private empty test watchlist verified")
           print("EUR configured:", w.get("currency") == "EUR")
           created = []
+          symbol_path = path+"/symbols"
+          symbols = data(call(symbol_path))
+          assert not symbols, "Existing symbols; stop before writes"
+          added = False
           try:
+              call(symbol_path,"POST",{"symbol":"AAPL","shareMode":"TRANSACTIONS","dripActive":False,"dividendsToCash":False})
+              added = True
+              print("Explicit symbol registration PASS")
               for direction, amount, label in [(1,100,"buy1"),(1,110,"buy2"),(-1,125,"sell")]:
                   payload = {"watchlistId":wid,"symbol":"AAPL","date": {"buy1":"2026-12-28T00:00:00Z","buy2":"2026-12-29T00:00:00Z","sell":"2026-12-30T00:00:00Z"}[label],"change":direction,"price":amount,"priceCurrency":"USD","toCash":True,"feesAmount":1,"feesCurrency":"USD","feesPercent":0,"type":"DEFAULT","notes":"ThinkNew synthetic qualification "+label}
                   key = "thinknew-synthetic-trade-v1-"+os.environ["GITHUB_RUN_ID"]+"-"+label
@@ -82,10 +89,13 @@ jobs:
                   h = data(call("/watchlists/"+urllib.parse.quote(wid,safe="")+"/holdings?currency=USD&plMethod="+method))
                   for field in ("cash","plRealized","plSpentRemaining"):
                       print("Synthetic",method,field,str(h.get(field)))
-              print("Calculated holdings observations collected; method semantics require comparison")
+              assert Decimal(str(h.get("plSpentRemaining",0))) != 0, "Calculated holdings remain zero"
           finally:
               for tid in created:
                   call("/transactions/"+urllib.parse.quote(tid,safe=""),"DELETE")
+              if added:
+                  call(symbol_path+"/AAPL","DELETE")
               assert data(call(q)) == [], "Cleanup incomplete"
+              assert not data(call(symbol_path)), "Symbol cleanup incomplete"
               print("Synthetic transaction cleanup PASS")
           PY
