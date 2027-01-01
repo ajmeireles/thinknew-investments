@@ -15,11 +15,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Validate acceptance metadata
-        run: python scripts/check_pr_acceptance.py "$GITHUB_EVENT_PATH"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git diff --name-only -z "$BASE_SHA" HEAD > "$RUNNER_TEMP/changed-paths"
+          python scripts/check_pr_acceptance.py "$GITHUB_EVENT_PATH" "$RUNNER_TEMP/changed-paths"
 
   test:
     runs-on: ubuntu-latest

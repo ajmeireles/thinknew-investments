@@ -10,7 +10,14 @@ SECTIONS = (
 )
 
 
-def validate(body: str) -> list[str]:
+def sensitive_paths(paths: list[str]) -> list[str]:
+    prefixes = (".github/", "migrations/", "src/investment_ledger/",
+                "frontend/src/features/auth/")
+    return sorted(path for path in paths if path.startswith(prefixes)
+                  or path in {"AGENTS.md", "pyproject.toml", "frontend/package-lock.json"})
+
+
+def validate(body: str, paths: list[str] | None = None) -> list[str]:
     parts = re.split(r"(?m)^## ([^\n]+)\s*$", body)
     errors = []
     for name in SECTIONS:
@@ -24,12 +31,22 @@ def validate(body: str) -> list[str]:
             r"(?m)^-\s+\S", values[0]
         ):
             errors.append("Acceptance criteria require at least one bullet")
+    if sensitive_paths(paths or []):
+        declarations = [parts[i + 1] for i in range(1, len(parts), 2)
+                        if parts[i].strip() == "Sensitive changes"]
+        if len(declarations) != 1 or not re.search(
+            r"(?m)^- Review required: yes\s*$", declarations[0]
+        ):
+            errors.append("Sensitive paths require '- Review required: yes'")
     return errors
 
 
 if __name__ == "__main__":
     event = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-    errors = validate(event["pull_request"].get("body") or "")
+    paths = Path(sys.argv[2]).read_bytes().decode("utf-8", errors="replace").split("\\0")
+    for path in sensitive_paths(paths):
+        print(f"Sensitive path: {path!r}")
+    errors = validate(event["pull_request"].get("body") or "", paths)
     for error in errors:
         print(error)
     sys.exit(bool(errors))

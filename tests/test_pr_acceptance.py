@@ -33,3 +33,17 @@ def test_acceptance_requires_bullet():
         "## Acceptance criteria\n- Concrete example",
         "## Acceptance criteria\nUnstructured text"
     ))
+
+
+def test_sensitive_change_requires_review_declaration():
+    assert validate(valid_body(), [".github/workflows/ci.yml"])
+
+
+def test_sensitive_change_with_review_declaration():
+    body = valid_body().replace("## Sensitive changes\n- Concrete example",
+                                "## Sensitive changes\n- Review required: yes")
+    assert validate(body, ["src/investment_ledger/fifo_events.py"]) == []
+
+
+def test_non_sensitive_change():
+    assert validate(valid_body(), ["frontend/src/styles.css"]) == []
