@@ -396,6 +396,36 @@ def test_document_persistence_is_transactional_and_idempotent():
                 source_content=b"conflicting synthetic evidence", records=[conflict],
             )
 
+        # A distinct export contains both an existing and a new transaction.
+        new_record = {
+            **records[0],
+            "source_record": {
+                **records[0]["source_record"],
+                "source_transaction_id": "synthetic-new",
+                "row_number": 2,
+            },
+            "financial_event": {
+                **records[0]["financial_event"],
+                "source_transaction_id": "synthetic-new",
+            },
+        }
+        def import_overlap(suffix):
+            with psycopg.connect(database_url, autocommit=True) as worker:
+                return persist_document(
+                    worker, tenant_id=str(tenant_id), portfolio_id=str(portfolio_id),
+                    source_format="trade_republic", source_filename=None,
+                    source_content=b"synthetic overlapping export " + suffix,
+                    records=[records[0], new_record],
+                )
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            mixed_results = list(executor.map(import_overlap, (b"A", b"B")))
+        assert sum(result["event_count"] for result in mixed_results) == 1
+        assert connection.execute(
+            "SELECT count(*) FROM financial_events WHERE source_transaction_id = %s",
+            ("synthetic-new",),
+        ).fetchone() == (1,)
+
         reversed_result = reverse_document(
             connection,
             source_document_id=first["source_document_id"],
@@ -453,4 +483,4 @@ def test_document_persistence_is_transactional_and_idempotent():
         ) == 1
         assert connection.execute(
             "SELECT count(*) FROM source_documents"
-        ).fetchone() == (3,)
+        ).fetchone() == (5,)
