@@ -93,7 +93,12 @@ def require_bearer(
     return credentials.credentials
 
 
-@app.get("/v1/session", response_model=AuthorizedSession, operation_id="getSession")
+@app.get(
+    "/v1/session", response_model=AuthorizedSession, operation_id="getSession",
+    responses={401: {"description": "Authentication required or invalid session"},
+               403: {"description": "No authorized tenant"},
+               503: {"description": "Identity or tenant authorization unavailable"}},
+)
 def session(
     token: Annotated[str, Depends(require_bearer)],
     verify: Annotated[Callable[[str], SessionIdentity | None], Depends(get_identity_verifier)],

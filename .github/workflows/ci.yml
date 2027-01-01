@@ -46,6 +46,14 @@ jobs:
           python scripts/audit_module_structure.py
       - name: Test
         run: pytest
+      - name: Generate API reference
+        run: python scripts/export_openapi.py "$RUNNER_TEMP/api-reference"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backend-api-reference
+          path: ${{ runner.temp }}/api-reference
+          if-no-files-found: error
+          retention-days: 7
 
   postgres-integration:
     runs-on: ubuntu-latest

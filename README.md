@@ -38,3 +38,5 @@ Historical documentation and acceptance evidence remain available at the [PR #17
 
 This is software for financial records, not investment, tax or legal advice. See [DISCLAIMER.md](DISCLAIMER.md).
 
+
+API contract generation and historical baseline: [API contract](docs/API_CONTRACT.md).

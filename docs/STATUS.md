@@ -65,3 +65,7 @@ PR #48 and [PR #49](https://github.com/ajmeireles/thinknew-investments/pull/49) 
 The account-management increment hoists the existing AuthKit session to the application shell, exposes a verified demo identity in the header across navigation, retains hosted registration/sign-in/sign-out, and automatically checks the same-origin loopback session endpoint with explicit retry and cancellation. The API still denies tenant access by default. Migration 028 adds explicit issuer/client/subject-to-tenant bindings in a separate restricted schema; the read-only resolver is exercised through FastAPI and disposable PostgreSQL only. No automatic account-to-tenant provisioning, real provider credentials, real data, Neon, operational deployment or charges are authorized.
 
 Next: after exact-revision CI, browser evidence and independent security review, obtain explicit PO merge authorization. Operational WorkOS cookie restoration, MFA assurance, least-privilege deployment credentials, backend hosting and live tenant provisioning remain separate qualification tasks. Stock Events remains suspended.
+
+## API documentation priority (2027-01-01)
+
+PR #50 merged at `1f357c43b79d494894734d9bb7a9ef4fe94d4715`; backend and Pages CI passed. PO prioritizes automated API documentation and historical traceability before login/logout UX and operational API hosting. See [API contract](API_CONTRACT.md). Historical reconstruction and durable snapshot qualification remain pending. No new operational authorization.
