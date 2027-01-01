@@ -373,27 +373,26 @@ def test_document_persistence_is_transactional_and_idempotent():
         ).fetchone() == (10,)
 
         # Direct SQL must not bypass the account-scoped unique index.
-        with pytest.raises(psycopg.errors.UniqueViolation):
-            with connection.transaction():
-                duplicate_source = connection.execute(
-                    """
-                    INSERT INTO source_records (
-                        source_document_id, row_number, source_transaction_id, raw_row
-                    )
-                    SELECT source_document_id, 9999, source_transaction_id, raw_row
-                    FROM source_records WHERE source_document_id = %s AND row_number = 1
-                    RETURNING id, source_transaction_id
-                    """,
-                    (first["source_document_id"],),
-                ).fetchone()
-                connection.execute(
-                    """
-                    INSERT INTO financial_events (
-                        portfolio_id, source_record_id, source_transaction_id, event_type
-                    ) VALUES (%s, %s, %s, 'BUY')
-                    """,
-                    (portfolio_id, duplicate_source[0], duplicate_source[1]),
+        with pytest.raises(psycopg.errors.UniqueViolation), connection.transaction():
+            duplicate_source = connection.execute(
+                """
+                INSERT INTO source_records (
+                    source_document_id, row_number, source_transaction_id, raw_row
                 )
+                SELECT source_document_id, 9999, source_transaction_id, raw_row
+                FROM source_records WHERE source_document_id = %s AND row_number = 1
+                RETURNING id, source_transaction_id
+                """,
+                (first["source_document_id"],),
+            ).fetchone()
+            connection.execute(
+                """
+                INSERT INTO financial_events (
+                    portfolio_id, source_record_id, source_transaction_id, event_type
+                ) VALUES (%s, %s, %s, 'BUY')
+                """,
+                (portfolio_id, duplicate_source[0], duplicate_source[1]),
+            )
 
         overlap = persist_document(
             connection, tenant_id=str(tenant_id), portfolio_id=str(portfolio_id),
