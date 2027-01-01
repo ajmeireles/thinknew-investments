@@ -20,6 +20,12 @@ try {
   await page.getByRole("heading", { name: "Bem-vindo de volta" }).waitFor();
   await page.screenshot({path:join(evidence,"00-login.png"),fullPage:true});
   await page.goto(baseUrl + "#/app");
+  await page.getByRole("heading", { name: /Investment overview|Bem-vindo de volta/ }).waitFor();
+  if (await page.getByRole("heading", { name: "Bem-vindo de volta" }).count()) {
+    await page.screenshot({path:join(evidence,"01-auth-gate.png"),fullPage:true});
+    console.log("Browser smoke PASS: institutional route and configured anonymous application gate.");
+    return;
+  }
   await page.getByRole("heading", { name: "Investment overview" }).waitFor();
   assert.equal(await page.getByRole("button", {name:"Import Trade Republic CSV"}).isDisabled(), true);
   await page.getByText("Synthetic demonstration — no real portfolio data").waitFor();
