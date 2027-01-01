@@ -1,5 +1,7 @@
 """WorkOS AuthKit access-token verification; no tenant authorization."""
 from functools import lru_cache
+from urllib.error import URLError
+import http.client
 
 import jwt
 from jwt import PyJWKClient
@@ -49,6 +51,6 @@ def verify_jwks_token(token: str, *, issuer: str, client_id: str) -> str | None:
         if header.get("alg") != "RS256" or not isinstance(header.get("kid"), str):
             return None
         key = jwks_client(client_id).get_signing_key_from_jwt(token).key
-    except (jwt.PyJWTError, ValueError):
+    except (jwt.PyJWTError, ValueError, URLError, TimeoutError, OSError, http.client.HTTPException):
         return None
     return verify_access_token(token, key, issuer=issuer, client_id=client_id)
