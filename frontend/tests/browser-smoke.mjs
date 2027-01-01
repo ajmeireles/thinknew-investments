@@ -24,8 +24,7 @@ try {
   if (await page.getByRole("heading", { name: "Bem-vindo de volta" }).count()) {
     await page.screenshot({path:join(evidence,"01-auth-gate.png"),fullPage:true});
     console.log("Browser smoke PASS: institutional route and configured anonymous application gate.");
-    return;
-  }
+  } else {
   await page.getByRole("heading", { name: "Investment overview" }).waitFor();
   assert.equal(await page.getByRole("button", {name:"Import Trade Republic CSV"}).isDisabled(), true);
   await page.getByText("Synthetic demonstration — no real portfolio data").waitFor();
@@ -119,6 +118,7 @@ try {
   assert.deepEqual(errors, []);
   await writeFile(join(evidence,"acceptance.md"), `# Frontend acceptance evidence\n\nRevision: ${process.env.GITHUB_SHA ?? "local"}\n\nPASS: desktop/mobile sidebar toggle, disabled language control, palette selection, dark shell background, density and appearance reset, unconfigured API refresh status, account gate is correct for the configured or unconfigured build, navigation, catalogue filtering, empty state, reset, six metadata records, instrument detail, add/remove demo selections, persistence after reload, mobile navigation, no uncaught errors.\n\nNOT FUNCTIONAL: overview metrics, chart, allocation and transactions are static synthetic fixtures; CSV import is disabled. Local selection persistence tested; no actual holdings persistence, authenticated API or live financial calculations tested.\n\nScreenshots are evidence for review, not automated visual approval.\n`);
   console.log("Browser smoke PASS: overview, catalogue, search, empty state, mobile navigation, no uncaught page errors.");
+  }
 } finally {
   await browser.close();
 }
