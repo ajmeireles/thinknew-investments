@@ -1,4 +1,4 @@
-name: Stock Events calculated holdings qualification
+name: Stock Events visible cash qualification
 on:
   push:
     branches: [test/stock-events-readonly]
@@ -39,58 +39,22 @@ jobs:
                   raise SystemExit(f"{method} HTTP {e.code}; body withheld") from None
           def data(obj):
               return obj["data"] if isinstance(obj, dict) and "data" in obj else obj
-          ws = [w for w in data(call("/watchlists")) if w.get("name") == "Teste - TR" and not w.get("isDeleted")]
-          assert len(ws) == 1, "Target not unique"
-          w = ws[0]
-          wid = w["id"]
-          path = "/watchlists/"+urllib.parse.quote(wid,safe="")
-          detail = data(call(path))
-          assert detail.get("id") == wid and detail.get("name") == "Teste - TR", "Target mismatch"
-          if detail.get("share") is not False or detail.get("inCombinedView") is not False or detail.get("currency") != "EUR":
-              call(path,"PATCH",{"share":False,"inCombinedView":False,"currency":"EUR"})
-          w = data(call(path))
-          assert w.get("share") is False and w.get("inCombinedView") is False and w.get("currency") == "EUR", "Isolation settings not verified"
-          q = "/transactions?" + urllib.parse.urlencode({"watchlistId":wid})
-          assert data(call(q)) == [], "Target not empty; stop before writes"
-          print("Private empty test watchlist verified")
-          print("EUR configured:", w.get("currency") == "EUR")
-          created = []
-          symbol_path = path+"/symbols"
-          symbols = data(call(symbol_path))
-          assert not symbols, "Existing symbols; stop before writes"
-          added = False
-          try:
-              call(symbol_path,"POST",{"symbol":"AAPL","shareMode":"Transactions","dripActive":False,"dividendsToCash":False})
-              added = True
-              print("Explicit symbol registration PASS")
-              for direction, amount, label in [(1,100,"buy1"),(1,110,"buy2"),(-1,125,"sell")]:
-                  payload = {"watchlistId":wid,"symbol":"AAPL","date": {"buy1":"2026-12-28T00:00:00Z","buy2":"2026-12-29T00:00:00Z","sell":"2026-12-30T00:00:00Z"}[label],"change":direction,"price":amount,"priceCurrency":"USD","toCash":True,"feesAmount":1,"feesCurrency":"USD","feesPercent":0,"type":"DEFAULT","notes":"ThinkNew synthetic qualification "+label}
-                  key = "thinknew-synthetic-trade-v1-"+os.environ["GITHUB_RUN_ID"]+"-"+label
-                  obj = data(call("/transactions","POST",payload,key))
-                  tid = obj["id"]
-                  created.append(tid)
-                  again = data(call("/transactions","POST",payload,key,allow_conflict=True))
-                  if again is not None and again["id"] != tid:
-                      created.append(again["id"])
-                      raise SystemExit("Idempotency failed")
-                  assert len(data(call(q))) == len(created), "Duplicate transaction count mismatch"
-                  got = data(call("/transactions/"+urllib.parse.quote(tid,safe="")))
-                  for field in ("symbol","change","price","priceCurrency","toCash","feesAmount","feesCurrency"):
-                      assert got.get(field) == payload[field], "Round trip field mismatch: "+field
-                  print(label, "round trip and idempotency PASS")
-              rows = data(call(q))
-              assert len(rows)==3, "Unexpected transaction count"
-              assert sum(Decimal(str(t["change"])) for t in rows)==1
-              assert sum(-Decimal(str(t["change"]))*Decimal(str(t["price"]))-Decimal(str(t["feesAmount"])) for t in rows)==-88
-              print("Trade quantity and cash-flow reconciliation PASS")
-              holdings = data(call("/watchlists/"+urllib.parse.quote(wid,safe="")+"/holdings?currency=USD"))
-              print("Holdings response keys:", sorted(holdings.keys()) if isinstance(holdings,dict) else "list")
-              h = data(call(path+"/holdings?currency=USD"))
-              print("Synthetic position shares:",[v.get("shares") for v in h.get("holdings",[])])
-              print("Synthetic realized gain:",h.get("plRealized"))
-              print("Synthetic remaining cost:",h.get("plSpentRemaining"))
-              assert any(v.get("shares")==1 for v in h.get("holdings",[])), "Position quantity mismatch"
-              print("Visible synthetic position PASS")
-          finally:
-              print("Synthetic transactions retained for PO visual verification; no real data used")
+          ws=[w for w in data(call("/watchlists")) if w.get("name")=="Teste - TR" and not w.get("isDeleted")]
+          assert len(ws)==1
+          wid=ws[0]["id"]
+          path="/watchlists/"+urllib.parse.quote(wid,safe="")
+          w=data(call(path))
+          assert w.get("share") is False and w.get("inCombinedView") is False
+          q="/transactions?"+urllib.parse.urlencode({"watchlistId":wid})
+          rows=data(call(q))
+          assert len(rows)==3 and all(t.get("symbol")=="AAPL" and str(t.get("notes","")).startswith("ThinkNew synthetic qualification") for t in rows)
+          symbols=data(call(path+"/symbols"))
+          assert len(symbols)==1 and symbols[0]["symbol"]=="AAPL"
+          call(path+"/symbols","POST",{"symbol":"CASH_USD","shareMode":"Transactions"})
+          payload={"watchlistId":wid,"symbol":"CASH_USD","date":"2026-12-27T00:00:00Z","change":1,"price":1000,"priceCurrency":"USD","toCash":True,"feesAmount":0,"feesPercent":0,"type":"DEFAULT","notes":"ThinkNew synthetic qualification cash deposit"}
+          call("/transactions","POST",payload,"thinknew-visible-cash-deposit-v1")
+          h=data(call(path+"/holdings?currency=USD"))
+          print("Synthetic cash:",h.get("cash"))
+          print("Expected cash: 912 USD")
+          assert Decimal(str(h.get("cash")))==912,"Cash calculation mismatch"
           PY
