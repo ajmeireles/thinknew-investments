@@ -38,6 +38,9 @@ def acquisition_lots_from_events(
         if event_type != "BUY":
             continue
 
+        if event.get("currency") is not None and event["currency"] != currency:
+            raise ValueError("BUY event currency differs from FIFO pool currency")
+
         event_date = event.get("date")
         quantity = event.get("quantity")
         unit_cost = event.get("unit_price")
@@ -76,6 +79,8 @@ def allocate_sell_event(
     """Allocate one normalized SELL event against the explicit FIFO pool."""
     if event.get("event_type") != "SELL":
         raise ValueError("FIFO allocation requires a SELL event")
+    if event.get("currency") is not None and event["currency"] != currency:
+        raise ValueError("SELL event currency differs from FIFO pool currency")
     quantity = event.get("quantity")
     if not isinstance(quantity, Decimal) or quantity == 0:
         raise ValueError("SELL event requires a non-zero Decimal quantity")
