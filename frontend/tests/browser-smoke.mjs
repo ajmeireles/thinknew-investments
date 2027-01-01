@@ -7,6 +7,29 @@ const { chromium } = await import(pathToFileURL(join(process.env.RUNNER_TEMP, "b
 const evidence = join(process.env.RUNNER_TEMP, "frontend-acceptance");
 await mkdir(evidence, {recursive:true});
 const browser = await chromium.launch({executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined});
+// Targeted acceptance checks, not a full accessibility conformance audit.
+async function assertSolidContrast(page, selector, backgroundSelector = selector) {
+  const ratio = await page.evaluate(({selector, backgroundSelector}) => {
+    const fg = getComputedStyle(document.querySelector(selector)).color;
+    const bg = getComputedStyle(document.querySelector(backgroundSelector)).backgroundColor;
+    const lum = value => {
+      const match = value.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
+      if (!match) throw new Error("Expected opaque RGB: "+value);
+      const channels = match.slice(1).map(x => Number(x)/255).map(x => x <= .04045 ? x/12.92 : ((x+.055)/1.055)**2.4);
+      return .2126*channels[0]+.7152*channels[1]+.0722*channels[2];
+    };
+    const colors = [lum(fg),lum(bg)].sort((a,b)=>b-a);
+    return (colors[0]+.05)/(colors[1]+.05);
+  }, {selector,backgroundSelector});
+  assert.ok(ratio >= 4.5, selector+" contrast "+ratio.toFixed(2)+" < 4.5");
+}
+async function assertTargets(page, selector, width) {
+  const small = await page.locator(selector).evaluateAll(elements => elements.filter(el => {
+    const r=el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && (r.width < 43.9 || r.height < 43.9);
+  }).map(el => el.getAttribute("aria-label") || el.textContent));
+  assert.deepEqual(small, [], "Target smaller than 44px at "+width);
+}
 try {
   const page = await browser.newPage();
   const errors = [];
@@ -17,10 +40,20 @@ try {
     await page.goto(baseUrl);
     await page.getByRole("heading",{name:"O seu património, finalmente com memória."}).waitFor();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1), "Homepage overflow at "+width);
+    await assertSolidContrast(page, ".tn-primary");
+    await assertSolidContrast(page, ".institutional-section-head p", ".institutional");
+    await assertSolidContrast(page, ".institutional-section .institutional-eyebrow", ".institutional");
+    if (width <= 768) await assertTargets(page, ".institutional-nav-cta,.institutional-actions a", width);
     await page.screenshot({path:join(evidence,"home-"+width+".png"),fullPage:true});
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(()=>document.activeElement?.classList.contains("tn-brand")), true, "Keyboard reaches institutional logo");
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.activeElement).outlineStyle), "solid");
     await page.getByRole("link",{name:"Entrar",exact:true}).click();
     await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1), "Login overflow at "+width);
+    await assertSolidContrast(page, ".tn-login-intro", ".tn-login-form-side");
+    await assertSolidContrast(page, ".tn-login-info", ".tn-login-form-side");
+    if (width <= 768) await assertTargets(page, ".tn-back,.tn-submit:not(:disabled)", width);
     await page.screenshot({path:join(evidence,"login-"+width+".png"),fullPage:true});
   }
   await page.setViewportSize({width:1440,height:900});
@@ -38,7 +71,7 @@ try {
     await page.screenshot({path:join(evidence,"01-auth-gate.png"),fullPage:true});
     assert.equal(await page.locator(".shell").count(),0);
     assert.deepEqual(errors,[]);
-    await writeFile(join(evidence,"acceptance.md"), `Revision: ${process.env.GITHUB_SHA ?? "local"}\nPASS: homepage/login overflow checks at six widths; anonymous application gate. Dashboard NOT TESTED in this build.\n`);
+    await writeFile(join(evidence,"acceptance.md"), `Revision: ${process.env.GITHUB_SHA ?? "local"}\nPASS: homepage/login overflow checks at six widths; targeted solid-color contrast, keyboard focus and mobile entry target checks; anonymous application gate. Dashboard NOT TESTED in this build.\n`);
     console.log("Browser smoke PASS: institutional route and configured anonymous application gate.");
   } else {
   await page.getByRole("heading", { name: "Investment overview" }).waitFor();
@@ -49,6 +82,28 @@ try {
     await page.setViewportSize({width,height:900});
     const layout = await page.evaluate(()=>({width:innerWidth,scrollWidth:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll(".shell *")].filter(el=>el.getBoundingClientRect().right>innerWidth+1 && !el.closest(".panel")).map(el=>({tag:el.tagName,cls:el.className,right:el.getBoundingClientRect().right})).slice(0,20)}));
     assert.ok(layout.scrollWidth <= width+1, "Dashboard overflow at "+width+": "+JSON.stringify(layout));
+    if (width <= 768) await assertTargets(page, ".shell .icon-button,.shell .profile-button,.shell .nav a:not([aria-disabled=true])", width);
+    await assertSolidContrast(page, ".shell .label", ".shell .card");
+    const region = page.getByRole("region", {name:"Recent transactions"});
+    const needsScroll = await region.evaluate(el=>el.scrollWidth > el.clientWidth+1);
+    if (needsScroll) {
+      await region.focus();
+      assert.equal(await region.evaluate(el=>document.activeElement===el), true);
+      await region.press("ArrowRight");
+      await page.waitForFunction(()=>document.querySelector(".transaction-scroll").scrollLeft > 0);
+      const reachable = await region.evaluate(el=>{
+        el.scrollLeft = el.scrollWidth;
+        const last=el.querySelector("tbody tr:last-child td:last-child").getBoundingClientRect();
+        const box=el.getBoundingClientRect();
+        const visible=last.right <= box.right+1 && last.left >= box.left-1;
+        el.scrollLeft=0;
+        el.blur();
+        return visible;
+      });
+      assert.equal(reachable,true,"Last transaction amount reachable at "+width);
+    } else {
+      assert.ok(await region.evaluate(el=>el.querySelector("tbody tr:last-child td:last-child").getBoundingClientRect().right <= el.getBoundingClientRect().right+1));
+    }
     await page.screenshot({path:join(evidence,"dashboard-"+width+".png"),fullPage:true});
   }
   const shell = page.locator(".shell");
@@ -138,7 +193,7 @@ try {
   await page.getByRole("link", {name:"Overview",exact:true}).waitFor();
   await page.screenshot({path:join(evidence,"05-mobile.png"),fullPage:true});
   assert.deepEqual(errors, []);
-  await writeFile(join(evidence,"acceptance.md"), `# Frontend acceptance evidence\n\nRevision: ${process.env.GITHUB_SHA ?? "local"}\n\nPASS: desktop/mobile sidebar toggle, disabled language control, palette selection, dark shell background, density and appearance reset, unconfigured API refresh status, account gate is correct for the configured or unconfigured build, navigation, catalogue filtering, empty state, reset, six metadata records, instrument detail, add/remove demo selections, persistence after reload, mobile navigation, no uncaught errors.\n\nNOT FUNCTIONAL: overview metrics, chart, allocation and transactions are static synthetic fixtures; CSV import is disabled. Local selection persistence tested; no actual holdings persistence, authenticated API or live financial calculations tested.\n\nScreenshots are evidence for review, not automated visual approval.\n`);
+  await writeFile(join(evidence,"acceptance.md"), `# Frontend acceptance evidence\n\nRevision: ${process.env.GITHUB_SHA ?? "local"}\n\nPASS: six-width homepage/login/dashboard overflow; targeted solid-background contrast, home keyboard focus, 44px mobile entry/navigation targets, and recent transactions table reachability including keyboard scrolling where needed. These checks are not a full accessibility audit.\n\nPASS: desktop/mobile sidebar toggle, disabled language control, palette selection, dark shell background, density and appearance reset, unconfigured API refresh status, account gate is correct for the configured or unconfigured build, navigation, catalogue filtering, empty state, reset, six metadata records, instrument detail, add/remove demo selections, persistence after reload, mobile navigation, no uncaught errors.\n\nNOT FUNCTIONAL: overview metrics, chart, allocation and transactions are static synthetic fixtures; CSV import is disabled. Local selection persistence tested; no actual holdings persistence, authenticated API or live financial calculations tested.\n\nScreenshots are evidence for review, not automated visual approval.\n`);
   console.log("Browser smoke PASS: overview, catalogue, search, empty state, mobile navigation, no uncaught page errors.");
   }
 } finally {
