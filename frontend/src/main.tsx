@@ -4,15 +4,68 @@ import "./styles.css";
 import { Catalogue, instruments } from "./pages/Catalogue";
 import { Overview } from "./pages/Overview";
 import { Account, returningFromAuth } from "./features/auth/Account";
-function App(){
-const [page,setPage]=useState<"overview"|"catalogue"|"holdings"|"account">(returningFromAuth ? "account" : "overview");
-const [selected,setSelected]=useState<string[]>(()=>{try{const value:unknown=JSON.parse(localStorage.getItem("thinknew-demo-selection-v1")??"[]");return Array.isArray(value)?instruments.filter(x=>value.includes(x.isin)).map(x=>x.isin):[]}catch{return []}});
-const [storageError,setStorageError]=useState(false);
-function toggle(isin:string){const next=selected.includes(isin)?selected.filter(x=>x!==isin):[...selected,isin];setSelected(next);try{localStorage.setItem("thinknew-demo-selection-v1",JSON.stringify(next));setStorageError(false)}catch{setStorageError(true)}}
-return (
-<div className="shell">
-<aside className="side"><div className="logo"><div className="logo-mark">TN</div><span>ThinkNew</span></div><div className="nav-title">Portfolio</div><nav className="nav"><a className={page==="overview"?"active":""} aria-label="Overview" href="#overview" onClick={e=>{e.preventDefault();setPage("overview")}} aria-current={page==="overview"?"page":undefined}><span className="icon">⌂</span><span>Overview</span></a><a href="#holdings" aria-label="Demo portfolio" aria-current={page==="holdings"?"page":undefined} className={page==="holdings"?"active":""} onClick={e=>{e.preventDefault();setPage("holdings")}}><span className="icon">▦</span><span>Demo portfolio</span></a><a href="#" aria-disabled="true" tabIndex={-1} onClick={e=>e.preventDefault()}><span className="icon">↔</span><span>Transactions</span></a><a href="#" aria-disabled="true" tabIndex={-1} onClick={e=>e.preventDefault()}><span className="icon">◈</span><span>Dividends & interest</span></a><a href="#" aria-disabled="true" tabIndex={-1} onClick={e=>e.preventDefault()}><span className="icon">◒</span><span>Performance</span></a></nav><div className="nav-title">Research</div><nav className="nav"><a aria-label="Instruments" href="#catalogue" className={page==="catalogue"?"active":""} aria-current={page==="catalogue"?"page":undefined} onClick={e=>{e.preventDefault();setPage("catalogue")}}><span className="icon">▤</span><span>Instruments</span></a></nav><div className="nav-title">Workspace</div><nav className="nav"><a href="#" aria-disabled="true" tabIndex={-1} onClick={e=>e.preventDefault()}><span className="icon">⇧</span><span>Import</span></a><a href="#" aria-disabled="true" tabIndex={-1} onClick={e=>e.preventDefault()}><span className="icon">↗</span><span>Export</span></a><a href="#" aria-disabled="true" tabIndex={-1} onClick={e=>e.preventDefault()}><span className="icon">⚙</span><span>Settings</span></a></nav><div className="side-foot">Prototype · synthetic data</div></aside>
-<main className="main"><header className="top"><div className="crumb">{page==="overview"?"Portfolio / Overview":page==="holdings"?"Portfolio / Demo portfolio":page==="account"?"Workspace / Account":"Research / Instruments"}</div><div className="top-right"><button disabled className="pill">Synthetic workspace</button><button className="pill account-link" aria-current={page==="account"?"page":undefined} onClick={()=>setPage("account")}>Account</button></div></header>
-<div className="content"><div hidden={page!=="account"}><Account/></div>{page!=="account"&&<>{storageError&&<p role="alert">Local storage unavailable; changes may not survive reload.</p>}{page==="catalogue"?<Catalogue selected={selected} onToggle={toggle}/>:page==="holdings"?<section className="panel allocation"><h1>Demo portfolio</h1><p>Selected instruments only. No actual holdings, quantities or valuations.</p><p aria-live="polite">{selected.length} selected</p>{!selected.length&&<p>No instruments selected.</p>}{instruments.filter(x=>selected.includes(x.isin)).map(x=><div className="allocation-row" key={x.isin}><span>{x.ticker} — {x.name}</span><button className="pill" onClick={()=>toggle(x.isin)}>Remove {x.ticker}</button></div>)}<button className="button" onClick={()=>setPage("catalogue")}>Browse instruments</button></section>:<Overview/>}</>}</div></main></div>
-);}
+
+type Page = "overview" | "catalogue" | "holdings" | "account";
+type Palette = "default" | "soft" | "bw" | "nano" | "radiant" | "house" | "chiptune";
+
+const paletteNames: Record<Palette, string> = {
+  default: "Default", soft: "Soft", bw: "B&W", nano: "Nano", radiant: "Radiant", house: "House", chiptune: "Chiptune"
+};
+
+function App() {
+  const [page, setPage] = useState<Page>(returningFromAuth ? "account" : "overview");
+  const [selected, setSelected] = useState<string[]>(() => {
+    try { const value: unknown = JSON.parse(localStorage.getItem("thinknew-demo-selection-v1") ?? "[]"); return Array.isArray(value) ? instruments.filter(x => value.includes(x.isin)).map(x => x.isin) : []; } catch { return []; }
+  });
+  const [storageError, setStorageError] = useState(false);
+  const [navCollapsed, setNavCollapsed] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [palette, setPalette] = useState<Palette>("default");
+  const [language, setLanguage] = useState("English");
+  const [menu, setMenu] = useState<"language" | "palette" | "profile" | "settings" | null>(null);
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const [lastRefresh, setLastRefresh] = useState<string | null>(null);
+  const [density, setDensity] = useState<"comfortable" | "compact">("comfortable");
+
+  function navigate(next: Page) { setPage(next); setMenu(null); }
+  function toggle(isin: string) {
+    const next = selected.includes(isin) ? selected.filter(x => x !== isin) : [...selected, isin];
+    setSelected(next);
+    try { localStorage.setItem("thinknew-demo-selection-v1", JSON.stringify(next)); setStorageError(false); } catch { setStorageError(true); }
+  }
+  function refresh() { setRefreshVersion(value => value + 1); setLastRefresh(new Date().toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })); setMenu(null); }
+
+  return <div className={`shell theme-${theme} palette-${palette} density-${density}`} data-refresh-version={refreshVersion}>
+    <aside className={`side ${navCollapsed ? "collapsed" : ""}`}>
+      <div className="logo"><div className="logo-mark">TN</div><span>ThinkNew</span></div>
+      <div className="nav-title">Portfolio</div>
+      <nav className="nav">
+        <a className={page === "overview" ? "active" : ""} aria-label="Overview" href="#overview" onClick={e => { e.preventDefault(); navigate("overview"); }} aria-current={page === "overview" ? "page" : undefined}><span className="icon">⌂</span><span>Overview</span></a>
+        <a href="#holdings" aria-label="Demo portfolio" aria-current={page === "holdings" ? "page" : undefined} className={page === "holdings" ? "active" : ""} onClick={e => { e.preventDefault(); navigate("holdings"); }}><span className="icon">▦</span><span>Demo portfolio</span></a>
+        <a href="#" aria-disabled="true" tabIndex={-1} onClick={e => e.preventDefault()}><span className="icon">↔</span><span>Transactions</span></a>
+        <a href="#" aria-disabled="true" tabIndex={-1} onClick={e => e.preventDefault()}><span className="icon">◈</span><span>Dividends & interest</span></a>
+        <a href="#" aria-disabled="true" tabIndex={-1} onClick={e => e.preventDefault()}><span className="icon">◒</span><span>Performance</span></a>
+      </nav>
+      <div className="nav-title">Research</div><nav className="nav"><a aria-label="Instruments" href="#catalogue" className={page === "catalogue" ? "active" : ""} aria-current={page === "catalogue" ? "page" : undefined} onClick={e => { e.preventDefault(); navigate("catalogue"); }}><span className="icon">▤</span><span>Instruments</span></a></nav>
+      <div className="nav-title">Workspace</div><nav className="nav"><a href="#" aria-disabled="true" tabIndex={-1} onClick={e => e.preventDefault()}><span className="icon">⇧</span><span>Import</span></a><a href="#" aria-disabled="true" tabIndex={-1} onClick={e => e.preventDefault()}><span className="icon">↗</span><span>Export</span></a><a href="#" aria-disabled="true" tabIndex={-1} onClick={e => e.preventDefault()}><span className="icon">⚙</span><span>Settings</span></a></nav>
+      <div className="side-foot">Prototype · synthetic data</div>
+    </aside>
+    <main className="main">
+      <header className="top">
+        <div className="top-left"><button className="icon-button menu-button" aria-label={navCollapsed ? "Open menu" : "Close menu"} onClick={() => setNavCollapsed(value => !value)}>{navCollapsed ? "☰" : "☰"}</button><div className="brand-title">ThinkNew Investments</div><div className="crumb">{page === "overview" ? "Portfolio / Overview" : page === "holdings" ? "Portfolio / Demo portfolio" : page === "account" ? "Workspace / Account" : "Research / Instruments"}</div></div>
+        <div className="top-right">
+          <div className="menu-anchor"><button className="top-control" aria-label="Language" aria-haspopup="menu" aria-expanded={menu === "language"} onClick={() => setMenu(menu === "language" ? null : "language")}>文 A <span>{language}</span>⌄</button>{menu === "language" && <div className="top-menu" role="menu">{["English", "Português", "Français"].map(item => <button role="menuitem" key={item} className={item === language ? "selected" : ""} onClick={() => { setLanguage(item); setMenu(null); }}>{item}</button>)}</div>}</div>
+          <div className="menu-anchor"><button className="icon-button" aria-label="Change theme" aria-haspopup="menu" aria-expanded={menu === "palette"} onClick={() => setMenu(menu === "palette" ? null : "palette")}>◉</button>{menu === "palette" && <div className="top-menu palette-menu" role="menu">{(Object.keys(paletteNames) as Palette[]).map(item => <button role="menuitem" key={item} className={item === palette ? "selected" : ""} onClick={() => { setPalette(item); setMenu(null); }}>{paletteNames[item]}</button>)}</div>}</div>
+          <button className="icon-button" aria-label={theme === "light" ? "Toggle dark mode" : "Toggle light mode"} onClick={() => setTheme(value => value === "light" ? "dark" : "light")}>{theme === "light" ? "☾" : "☀"}</button>
+          <button className="icon-button" aria-label="Settings" onClick={() => setMenu(menu === "settings" ? null : "settings")}>⚙</button>
+          <button className="icon-button" aria-label="Refresh" onClick={refresh}>↻</button>
+          <div className="menu-anchor"><button className="profile-button" aria-label="Account" aria-haspopup="menu" aria-expanded={menu === "profile"} onClick={() => { setPage("account"); setMenu(menu === "profile" ? null : "profile"); }}><span className="avatar">AM</span><span>Account</span>⌄</button>{menu === "profile" && <div className="top-menu profile-menu" role="menu"><div className="profile-summary"><strong>ThinkNew user</strong><small>Development workspace</small></div><button role="menuitem" onClick={() => navigate("account")}>Account access</button><button role="menuitem" onClick={() => navigate("account")}>Sign out</button></div>}</div>
+        </div>
+      </header>
+      {lastRefresh && <div className="refresh-status" role="status">Synthetic data refreshed at {lastRefresh}</div>}
+      <div className="content"><div hidden={page !== "account"}><Account /></div>{page !== "account" && <>{storageError && <p role="alert">Local storage unavailable; changes may not survive reload.</p>}{page === "catalogue" ? <Catalogue selected={selected} onToggle={toggle} /> : page === "holdings" ? <section className="panel allocation"><h1>Demo portfolio</h1><p>Selected instruments only. No actual holdings, quantities or valuations.</p><p aria-live="polite">{selected.length} selected</p>{!selected.length && <p>No instruments selected.</p>}{instruments.filter(x => selected.includes(x.isin)).map(x => <div className="allocation-row" key={x.isin}><span>{x.ticker} — {x.name}</span><button className="pill" onClick={() => toggle(x.isin)}>Remove {x.ticker}</button></div>)}<button className="button" onClick={() => navigate("catalogue")}>Browse instruments</button></section> : <Overview />}</>}</div>
+      {menu === "settings" && <div className="settings-drawer" role="dialog" aria-label="Display settings"><div className="drawer-head"><h2>Display settings</h2><button className="icon-button" aria-label="Close settings" onClick={() => setMenu(null)}>×</button></div><p>Personalize this browser-only preview.</p><label>Density<select value={density} onChange={e => setDensity(e.target.value as "comfortable" | "compact")}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label><div className="drawer-actions"><button className="button" onClick={() => { setTheme("light"); setPalette("default"); setDensity("comfortable"); }}>Reset appearance</button><button className="pill" onClick={() => setMenu(null)}>Done</button></div></div>}
+    </main>
+  </div>;
+}
 createRoot(document.getElementById("root")!).render(<App />);

@@ -16,6 +16,28 @@ try {
   assert.equal(await page.getByRole("button", {name:"Import Trade Republic CSV"}).isDisabled(), true);
   await page.getByText("Synthetic demonstration — no real portfolio data").waitFor();
   await page.screenshot({path:join(evidence,"01-overview.png"),fullPage:true});
+  const shell = page.locator(".shell");
+  await page.getByRole("button", {name:"Close menu", exact:true}).click();
+  assert.equal(await page.locator("aside.side.collapsed").count(), 1);
+  await page.getByRole("button", {name:"Open menu", exact:true}).click();
+  await page.getByRole("button", {name:"Language", exact:true}).click();
+  await page.getByRole("menuitem", {name:"Português", exact:true}).click();
+  await page.getByRole("button", {name:"Language", exact:true}).getByText("Português").waitFor();
+  await page.getByRole("button", {name:"Change theme", exact:true}).click();
+  await page.getByRole("menuitem", {name:"Radiant", exact:true}).click();
+  assert.match(await shell.getAttribute("class"), /palette-radiant/);
+  await page.getByRole("button", {name:"Toggle dark mode", exact:true}).click();
+  assert.match(await shell.getAttribute("class"), /theme-dark/);
+  await page.getByRole("button", {name:"Settings", exact:true}).click();
+  await page.getByRole("dialog", {name:"Display settings"}).waitFor();
+  await page.getByRole("dialog").locator("select").selectOption("compact");
+  assert.match(await shell.getAttribute("class"), /density-compact/);
+  await page.getByRole("button", {name:"Reset appearance", exact:true}).click();
+  assert.match(await shell.getAttribute("class"), /theme-light/);
+  assert.match(await shell.getAttribute("class"), /palette-default/);
+  await page.getByRole("button", {name:"Done", exact:true}).click();
+  await page.getByRole("button", {name:"Refresh", exact:true}).click();
+  await page.getByRole("status").filter({hasText:"Synthetic data refreshed at"}).waitFor();
   await page.getByRole("button", {name:"Account",exact:true}).click();
   const accountConfigured = await page.getByRole("button", {name:"Create account"}).count() === 1;
   if (accountConfigured) {
