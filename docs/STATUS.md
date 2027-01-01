@@ -35,6 +35,10 @@ The PO authorized displaying available charges and distribution policies without
 
 Before requesting PO acceptance, each frontend increment must identify user journeys, expected observable results, synthetic fixtures, unavailable capabilities and limitations. Exercise changed journeys in Chromium against the built application; include negative and reset paths where applicable. Retain revision-linked screenshots and acceptance report in the frontend-acceptance Actions artifact (seven-day retention). Review the evidence before requesting merge authorization. After authorized DEV deployment, verify the deployed application and record the result before delivery. A successful build, screenshot capture or deployment alone does not establish functional or visual acceptance. Missing evidence or failed required checks blocks delivery; unavailable capabilities must not be presented as working. The current overview is static and CSV import is disabled. Catalogue search is interactive. No persistence or live financial calculations are qualified. This increment automates local browser evidence only; visual review and deployed-site verification remain separate steps.
 
+## Demo portfolio journey
+
+Synthetic selection only: browse, filter, inspect, add and remove known instrument ISINs; persist selections in browser local storage and report write failures. No quantities, actual holdings, valuation or financial calculations. Browser acceptance covers detail, two selections, reload, removal and empty state. Overview remains static; unavailable features remain outside this milestone.
+
 ## Next
 
 1. Complete PR #40 acceptance infrastructure qualification and evidence review. Obtain explicit merge and DEV publication authorization.
