@@ -32,8 +32,9 @@ try {
   await page.getByRole("heading", { name: "Bem-vindo de volta" }).waitFor();
   await page.screenshot({path:join(evidence,"00-login.png"),fullPage:true});
   await page.goto(baseUrl + "#/app");
-  await page.getByRole("heading", { name: /Investment overview|Bem-vindo de volta/ }).waitFor();
-  if (await page.getByRole("heading", { name: "Bem-vindo de volta" }).count()) {
+  assert.ok(["true","false"].includes(process.env.EXPECT_CONFIGURED_AUTH), "Explicit build expectation required");
+  if (process.env.EXPECT_CONFIGURED_AUTH === "true") {
+    await page.getByRole("heading", {name:"Bem-vindo de volta"}).waitFor();
     await page.screenshot({path:join(evidence,"01-auth-gate.png"),fullPage:true});
     assert.equal(await page.locator(".shell").count(),0);
     assert.deepEqual(errors,[]);
@@ -44,6 +45,11 @@ try {
   assert.equal(await page.getByRole("button", {name:"Import Trade Republic CSV"}).isDisabled(), true);
   await page.getByText("Synthetic demonstration — no real portfolio data").waitFor();
   await page.screenshot({path:join(evidence,"01-overview.png"),fullPage:true});
+  for (const width of [320,375,390,768,1024,1440]) {
+    await page.setViewportSize({width,height:900});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1), "Dashboard overflow at "+width);
+    await page.screenshot({path:join(evidence,"dashboard-"+width+".png"),fullPage:true});
+  }
   const shell = page.locator(".shell");
   await page.getByRole("button", {name:"Close menu", exact:true}).click();
   assert.equal(await page.locator("aside.side.collapsed").count(), 1);
