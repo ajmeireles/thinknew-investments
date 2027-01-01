@@ -44,3 +44,7 @@ button:disabled{cursor:not-allowed;opacity:.65}.nav a[aria-disabled=true]{cursor
 
 /* Keep the mobile sidebar out of the content's horizontal layout. */
 @media(max-width:580px){.shell{display:block}.shell .side{width:100%;padding:8px 12px;display:flex;flex-direction:row;flex-wrap:wrap;gap:4px;align-items:center}.shell .side.collapsed{display:none}.shell .side .logo{padding:4px}.shell .side .nav{display:flex;flex-wrap:wrap;min-width:0}.shell .side .nav a{padding:8px}.shell .main{width:100%;min-width:0}.shell .top-right{justify-content:flex-start}.shell .chart{gap:4px;padding-inline:12px}.shell .top-menu{overflow-wrap:anywhere}}
+
+/* Avoid interpolating sidebar widths when crossing mobile/tablet breakpoints. */
+@media(max-width:900px){.shell .side{transition:none;flex:0 0 70px;max-width:70px}.shell .side.collapsed{flex-basis:0;max-width:0}.shell .main{flex:1 1 0;min-width:0}.shell .headline>div{min-width:0}.shell .headline .button{max-width:100%}}
+@media(max-width:580px){.shell .side{max-width:100%;width:100%}.shell .main{width:100%}}
