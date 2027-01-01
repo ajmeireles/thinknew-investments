@@ -3,7 +3,7 @@
 ALTER TABLE financial_events ADD COLUMN trade_republic_account_id UUID
     REFERENCES financial_accounts(id);
 
-CREATE FUNCTION app.set_trade_republic_identity()
+CREATE FUNCTION set_trade_republic_identity()
 RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     provider_format text;
@@ -32,7 +32,7 @@ $$;
 
 CREATE TRIGGER financial_events_trade_republic_identity
 BEFORE INSERT OR UPDATE ON financial_events
-FOR EACH ROW EXECUTE FUNCTION app.set_trade_republic_identity();
+FOR EACH ROW EXECUTE FUNCTION set_trade_republic_identity();
 
 UPDATE financial_events e SET trade_republic_account_id = p.financial_account_id
 FROM portfolios p, source_records s, source_documents d
