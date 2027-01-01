@@ -35,7 +35,8 @@ jobs:
               data = data.get("watchlists", data.get("data"))
           if not isinstance(data, list):
               raise SystemExit("Unexpected response structure; body withheld")
-          matches = [w for w in data if isinstance(w, dict) and w.get("name", w.get("title")) == "Teste - TR"]
+          matches = [w for w in data if isinstance(w, dict) and any(isinstance(v, str) and v.strip().casefold().replace("–", "-").replace("—", "-") == "teste - tr" for v in w.values())]
+          print("Watchlist count:", len(data))
           print("Dedicated test watchlist matches:", len(matches))
           if len(matches) != 1:
               raise SystemExit("Dedicated watchlist not uniquely identified")
