@@ -37,6 +37,8 @@ jobs:
         run: npm audit --audit-level=high
       - run: npm test
       - run: npm run build
+      - name: Record public dependency lock for consolidation
+        run: node -e 'console.log("LOCK_JSON=" + JSON.stringify(require("./package-lock.json")))'
       - name: Preserve generated dependency lock for review
         uses: actions/upload-artifact@v4
         with:
