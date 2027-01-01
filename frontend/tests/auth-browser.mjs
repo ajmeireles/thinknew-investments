@@ -26,7 +26,10 @@ try {
     if (scenario === "unavailable") {
       await page.route("**/v1/session", route => route.fulfill({status:503,headers:{"cache-control":"no-store"},json:{}}));
     }
-    await page.route(institutional, route => {\n      if (logout > 0) return route.fulfill({contentType:"text/html",body:"<h1>Institutional homepage fixture</h1>"});\n      return route.continue();\n    });
+    await page.route(institutional, route => {
+      if (logout > 0) return route.fulfill({contentType:"text/html",body:"<h1>Institutional homepage fixture</h1>"});
+      return route.continue();
+    });
     // Every WorkOS request is intercepted: no live user, credentials or provider call.
     await page.route("https://api.workos.com/**", async route => {
       const url = new URL(route.request().url());
