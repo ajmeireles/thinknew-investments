@@ -1,67 +1,28 @@
-name: Stock Events read-only probe
+name: Stock Events API contract discovery
 on:
   push:
     branches: [test/stock-events-readonly]
     paths: [.github/workflows/stock-events-readonly.yml]
 permissions: {}
-concurrency:
-  group: stock-events-test-watchlist
-  cancel-in-progress: false
 jobs:
-  probe:
+  discover:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Check authentication and watchlists
-        env:
-          STOCK_EVENTS_API_KEY: ${{ secrets.STOCK_EVENTS_API_KEY }}
+      - name: Retrieve public API specification
         run: |
           python - <<'PY'
-          import json, os, urllib.request, urllib.error
-          key = os.environ.get("STOCK_EVENTS_API_KEY")
-          if not key:
-              raise SystemExit("Secret unavailable")
-          class NoRedirect(urllib.request.HTTPRedirectHandler):
-              def redirect_request(self, *args, **kwargs):
-                  return None
-          opener = urllib.request.build_opener(NoRedirect())
-          req = urllib.request.Request("https://stockevents.app/api/v1/watchlists", headers={"Authorization": "Bearer " + key, "Accept": "application/json"}, method="GET")
-          try:
-              with opener.open(req, timeout=20) as response:
-                  data = json.load(response)
-                  print("HTTP", response.status)
-          except urllib.error.HTTPError as exc:
-              raise SystemExit(f"HTTP {exc.code}; response withheld")
-          except Exception:
-              raise SystemExit("Request or JSON decoding failed; details withheld")
-          if isinstance(data, dict):
-              data = data.get("watchlists", data.get("data"))
-          if not isinstance(data, list):
-              raise SystemExit("Unexpected response structure; body withheld")
-          matches = [w for w in data if isinstance(w, dict) and any(isinstance(v, str) and v.strip().casefold().replace("–", "-").replace("—", "-") == "teste - tr" for v in w.values())]
-          print("Watchlist count:", len(data))
-          print("Dedicated test watchlist matches:", len(matches))
-          if len(matches) > 1:
-              raise SystemExit("Ambiguous test watchlist")
-          if len(matches) == 1:
-              print("Test watchlist already exists")
-          else:
-              request = urllib.request.Request("https://stockevents.app/api/v1/watchlists", data=json.dumps({"name": "Teste - TR"}).encode(), headers={"Authorization": "Bearer " + key, "Accept": "application/json", "Content-Type": "application/json"}, method="POST")
-              try:
-                  with opener.open(request, timeout=20) as response:
-                      print("Creation HTTP", response.status)
-              except urllib.error.HTTPError as exc:
-                  raise SystemExit(f"Creation HTTP {exc.code}; response withheld")
-              except Exception:
-                  raise SystemExit("Creation outcome unknown; verify before retry")
-              with opener.open(req, timeout=20) as response:
-                  result = json.load(response)
-              if isinstance(result, dict):
-                  result = result.get("watchlists", result.get("data"))
-              if not isinstance(result, list):
-                  raise SystemExit("Unexpected verification response")
-              matches = [w for w in result if isinstance(w, dict) and any(isinstance(v, str) and v == "Teste - TR" for v in w.values())]
-              print("Verified test watchlist matches:", len(matches))
-              if len(matches) != 1:
-                  raise SystemExit("Creation not verified")
+          import urllib.request, yaml
+          url = "https://stockevents.app/api/v1/openapi.yaml"
+          with urllib.request.urlopen(url, timeout=20) as response:
+              spec = yaml.safe_load(response.read())
+          print("API version:", spec.get("info", {}).get("version"))
+          for path, methods in spec["paths"].items():
+              for method, operation in methods.items():
+                  if method in ("get", "post", "put", "patch", "delete"):
+                      print(method.upper(), path, operation.get("summary", ""))
+                      print("Parameters:", operation.get("parameters", []))
+                      print("Request:", operation.get("requestBody", {}))
+          for name, schema in spec.get("components", {}).get("schemas", {}).items():
+              print("SCHEMA", name, yaml.safe_dump(schema, sort_keys=False))
           PY
