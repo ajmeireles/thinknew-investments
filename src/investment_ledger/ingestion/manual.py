@@ -19,6 +19,8 @@ from investment_ledger.numeric import (
     parse_exact_decimal,
 )
 
+from investment_ledger.temporal import UTC_TEMPORAL, parse_local_date
+
 
 MANUAL_EVENT_TYPES = {
     "BUY",
@@ -70,7 +72,9 @@ class ManualEntryAdapter:
             if event_type not in MANUAL_EVENT_TYPES:
                 raise ValueError(f"unsupported manual event type: {event_type}")
             entry_id = str(_required(entry, "entry_id"))
-            date = str(_required(entry, "date"))
+            date = parse_local_date(
+                str(_required(entry, "date")), profile=UTC_TEMPORAL, field="manual entry date"
+            ).iso_date
             currency = normalize_currency_code(
                 str(_required(entry, "currency"))
             )
