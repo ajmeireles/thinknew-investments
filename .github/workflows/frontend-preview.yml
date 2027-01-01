@@ -6,11 +6,17 @@ on:
       - main
     paths:
       - 'frontend/**'
+      - 'src/investment_ledger/**'
+      - 'scripts/export_openapi.py'
+      - 'docs/api/openapi.json'
+      - 'pyproject.toml'
       - '.github/workflows/frontend-preview.yml'
   pull_request:
     paths:
       - 'src/investment_ledger/**'
       - 'pyproject.toml'
+      - 'docs/api/openapi.json'
+      - 'scripts/export_openapi.py'
       - 'frontend/**'
       - '.github/workflows/frontend-preview.yml'
   workflow_dispatch:
@@ -115,6 +121,11 @@ jobs:
           path: ${{ runner.temp }}/frontend-acceptance/
           retention-days: 7
           if-no-files-found: error
+      - name: Include and validate static API reference
+        run: |
+          python ../scripts/export_openapi.py dist/api-reference
+          diff -u ../docs/api/openapi.json dist/api-reference/openapi.json
+          diff -u "$RUNNER_TEMP/openapi.json" dist/api-reference/openapi.json
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
