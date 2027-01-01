@@ -372,6 +372,15 @@ def test_document_persistence_is_transactional_and_idempotent():
             "SELECT count(*) FROM financial_events"
         ).fetchone() == (10,)
 
+        with pytest.raises(psycopg.errors.RaiseException, match="identity is immutable"), connection.transaction():
+            connection.execute(
+                """
+                UPDATE financial_events SET source_transaction_id = 'changed-identity'
+                WHERE portfolio_id = %s
+                """,
+                (portfolio_id,),
+            )
+
         # Direct SQL must not bypass the account-scoped unique index.
         with pytest.raises(psycopg.errors.UniqueViolation), connection.transaction():
             duplicate_source = connection.execute(
