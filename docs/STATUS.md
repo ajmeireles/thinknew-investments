@@ -37,7 +37,8 @@ Before requesting PO acceptance, each frontend increment must identify user jour
 
 ## Next
 
-1. Qualify instrument catalogue and authenticated read-only API; preserve existing ledger and migrations.
-2. Continue interoperability milestone #35. Fiscal reporting is a separate backlog item, not the immediate product objective.
+1. Complete PR #40 acceptance infrastructure qualification and evidence review. Obtain explicit merge and DEV publication authorization.
+2. Prioritize a coherent frontend user journey using synthetic data, with observable acceptance criteria and relevant persistence tests where applicable. Group related implementation, tests and documentation in one PR; avoid technical micro-PRs. No live database or authenticated API integration in this frontend milestone.
+3. Subsequently qualify the authenticated read-only API and continue interoperability milestone #35, preserving the existing ledger and migrations. Fiscal reporting remains separate.
 
 Tenant isolation (#19), mixed-currency FIFO (#20), Neon qualification (#21) and replayable income/corrections (#18) remain open. No live database or production changes are authorized by this document. GitHub Issues, PRs and Actions retain detailed evidence.
