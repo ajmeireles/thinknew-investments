@@ -1,8 +1,8 @@
 # ThinkNew Investments
 
-An auditable, provider-neutral investment ledger for multiple brokers, portfolios and tenants. Start small: the first useful workflow is Trade Republic CSV → normalized events → reconciliation → FIFO lots → dividend and withholding summaries → an annual Portugal-oriented report.
+An auditable, provider-neutral investment ledger for multiple brokers, portfolios and tenants. Start small: import and reconcile original broker records, maintain a provider-neutral ledger, and enable validated interoperability with external portfolio applications. The product direction includes an instrument catalogue and an independent portfolio frontend backed by a read-only API. Portugal is the initial market, not the limit of the architecture.
 
-The repository already includes normalized imports, PostgreSQL persistence, tenant isolation, custody-transfer lineage and deterministic FIFO BUY/SELL snapshots. Complete income/correction persistence, fiscal qualification and operational readiness are still pending.
+The repository already includes normalized imports, PostgreSQL persistence, tenant isolation, custody-transfer lineage and deterministic FIFO BUY/SELL snapshots. Income/correction persistence, tenant isolation qualification, fiscal qualification and operational readiness remain incomplete. The React development preview uses synthetic fixtures; an authenticated HTTP API is not yet implemented.
 
 ## Run locally
 
