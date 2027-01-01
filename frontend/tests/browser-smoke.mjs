@@ -40,6 +40,7 @@ try {
     await page.goto(baseUrl);
     await page.getByRole("heading",{name:"O seu património, finalmente com memória."}).waitFor();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1), "Homepage overflow at "+width);
+    await assertSolidContrast(page, ".institutional-header .tn-brand", ".institutional-header");
     await assertSolidContrast(page, ".tn-primary");
     await assertSolidContrast(page, ".institutional-section-head p", ".institutional");
     await assertSolidContrast(page, ".institutional-section .institutional-eyebrow", ".institutional");
@@ -86,6 +87,7 @@ try {
     await assertSolidContrast(page, ".shell .label", ".shell .card");
     const region = page.getByRole("region", {name:"Recent transactions"});
     const needsScroll = await region.evaluate(el=>el.scrollWidth > el.clientWidth+1);
+    if (width === 1024) assert.equal(needsScroll,false,"Tablet transaction table fits full-width panel");
     if (needsScroll) {
       await region.focus();
       assert.equal(await region.evaluate(el=>document.activeElement===el), true);
