@@ -59,7 +59,7 @@ try {
         logout++;
         assert.equal(url.searchParams.get("session_id"), "session_test");
         assert.equal(url.searchParams.get("return_to"), institutional);
-        await route.fulfill({status:302,headers:{location:institutional}});
+        await route.fulfill({contentType:"text/html",body:`<script>location.replace(${JSON.stringify(institutional)})</script>`});
       } else {
         await route.abort();
         assert.fail("Unexpected WorkOS request: "+url.pathname);
@@ -106,7 +106,7 @@ try {
       await page.getByRole("button",{name:"Sign out",exact:true}).click();
       await page.waitForURL(institutional);
       await page.getByRole("heading",{name:"Institutional homepage fixture"}).waitFor();
-      await page.goBack();
+      await page.goBack({waitUntil:"domcontentloaded"});
       await page.waitForURL(url => url.origin === new URL(base).origin);
       await page.reload();
       await page.locator(".profile-identity").filter({hasText:/^Account$/}).waitFor();
