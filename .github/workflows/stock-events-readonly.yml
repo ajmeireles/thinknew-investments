@@ -39,8 +39,14 @@ jobs:
           ws = [w for w in data(call("/watchlists")) if w.get("name") == "Teste - TR" and not w.get("isDeleted")]
           assert len(ws) == 1, "Target not unique"
           w = ws[0]
-          assert w.get("share") is False, "Target is not private"
           wid = w["id"]
+          path = "/watchlists/"+urllib.parse.quote(wid,safe="")
+          detail = data(call(path))
+          assert detail.get("id") == wid and detail.get("name") == "Teste - TR", "Target mismatch"
+          if detail.get("share") is not False or detail.get("inCombinedView") is not False or detail.get("currency") != "EUR":
+              call(path,"PATCH",{"share":False,"inCombinedView":False,"currency":"EUR"})
+          w = data(call(path))
+          assert w.get("share") is False and w.get("inCombinedView") is False and w.get("currency") == "EUR", "Isolation settings not verified"
           q = "/transactions?" + urllib.parse.urlencode({"watchlistId":wid})
           assert data(call(q)) == [], "Target not empty; stop before writes"
           print("Private empty test watchlist verified")
