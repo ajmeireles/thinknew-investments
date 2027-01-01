@@ -37,7 +37,8 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          VITE_WORKOS_CLIENT_ID: ''
+          # Keep pull-request builds unconfigured; inject only the public staging client ID on main/dispatch.
+          VITE_WORKOS_CLIENT_ID: ${{ github.event_name == 'pull_request' && '' || vars.WORKOS_CLIENT_ID }}
       - name: Build isolated authentication test fixture
         env:
           VITE_WORKOS_CLIENT_ID: client_TESTONLY123
