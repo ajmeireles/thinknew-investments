@@ -22,7 +22,6 @@ function App() {
   const [navCollapsed, setNavCollapsed] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [palette, setPalette] = useState<Palette>("default");
-  const [language, setLanguage] = useState("English");
   const [menu, setMenu] = useState<"language" | "palette" | "profile" | "settings" | null>(null);
   const [apiStatus, setApiStatus] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -59,12 +58,12 @@ function App() {
       <header className="top">
         <div className="top-left"><button className="icon-button menu-button" aria-label={navCollapsed ? "Open menu" : "Close menu"} onClick={() => setNavCollapsed(value => !value)}>{navCollapsed ? "☰" : "☰"}</button><div className="brand-title">ThinkNew Investments</div><div className="crumb">{page === "overview" ? "Portfolio / Overview" : page === "holdings" ? "Portfolio / Demo portfolio" : page === "account" ? "Workspace / Account" : "Research / Instruments"}</div></div>
         <div className="top-right">
-          <div className="menu-anchor"><button className="top-control" aria-label="Language" aria-haspopup="menu" aria-expanded={menu === "language"} onClick={() => setMenu(menu === "language" ? null : "language")}>文 A <span>{language}</span>⌄</button>{menu === "language" && <div className="top-menu" role="menu">{["English", "Português", "Français"].map(item => <button role="menuitem" key={item} className={item === language ? "selected" : ""} onClick={() => { setLanguage(item); setMenu(null); }}>{item}</button>)}</div>}</div>
+          <button className="top-control" aria-label="Language" disabled title="Translations not implemented">English</button>
           <div className="menu-anchor"><button className="icon-button" aria-label="Change theme" aria-haspopup="menu" aria-expanded={menu === "palette"} onClick={() => setMenu(menu === "palette" ? null : "palette")}>◉</button>{menu === "palette" && <div className="top-menu palette-menu" role="menu">{(Object.keys(paletteNames) as Palette[]).map(item => <button role="menuitem" key={item} className={item === palette ? "selected" : ""} onClick={() => { setPalette(item); setMenu(null); }}>{paletteNames[item]}</button>)}</div>}</div>
           <button className="icon-button" aria-label={theme === "light" ? "Toggle dark mode" : "Toggle light mode"} onClick={() => setTheme(value => value === "light" ? "dark" : "light")}>{theme === "light" ? "☾" : "☀"}</button>
           <button className="icon-button" aria-label="Settings" onClick={() => setMenu(menu === "settings" ? null : "settings")}>⚙</button>
           <button className="icon-button" aria-label="Refresh" disabled={refreshing} onClick={() => void refresh()}>↻</button>
-          <div className="menu-anchor"><button className="profile-button" aria-label="Account" aria-haspopup="menu" aria-expanded={menu === "profile"} onClick={() => { setPage("account"); setMenu(menu === "profile" ? null : "profile"); }}><span className="avatar">AM</span><span>Account</span>⌄</button>{menu === "profile" && <div className="top-menu profile-menu" role="menu"><div className="profile-summary"><strong>ThinkNew user</strong><small>Development workspace</small></div><button role="menuitem" onClick={() => navigate("account")}>Account access</button><button role="menuitem" onClick={() => navigate("account")}>Sign out</button></div>}</div>
+          <div className="menu-anchor"><button className="profile-button" aria-label="Account" aria-haspopup="menu" aria-expanded={menu === "profile"} onClick={() => { setPage("account"); setMenu(menu === "profile" ? null : "profile"); }}><span className="avatar" aria-hidden="true">◎</span><span>Account</span>⌄</button>{menu === "profile" && <div className="top-menu profile-menu" role="menu"><div className="profile-summary"><strong>Account</strong><small>Development workspace</small></div><button role="menuitem" onClick={() => navigate("account")}>Account access</button></div>}</div>
         </div>
       </header>
       {apiStatus && <div className="refresh-status" role="status">{apiStatus}</div>}
