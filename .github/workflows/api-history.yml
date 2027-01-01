@@ -1,0 +1,49 @@
+name: Reconstruct historical API contracts
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/api-history.yml'
+permissions:
+  contents: read
+jobs:
+  reconstruct:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        revision:
+          - 8c5fd237a83249faa5ad23b47226b335ea63265a
+          - e8c5d17f54f5a3a0ec43c7c3e00da77df32e1650
+          - 310e60c98e512d557a5d5d937fe32b3b3b4f3de5
+          - f3c53e3021509fbbafbae6ab5cdf7e6307d15a5c
+          - 95fdc038e8f9fa3c746cbf8c4dd2722d0bb4aad0
+          - f0e26029aa5b177274ace623783a759bb53f237e
+          - 0afa078720844a718dea2abeff337bf90b859a97
+          - 068b9fc496d8c0f1ada36b649a236b106ae63e7e
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install .
+      - name: Reconstruct with currently resolved dependencies
+        env:
+          REVISION: ${{ matrix.revision }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/history"
+          python -c 'import json; from investment_ledger.http_api import app; print(json.dumps(app.openapi(), sort_keys=True, indent=2))' > "$RUNNER_TEMP/history/openapi.json"
+          python -m pip freeze > "$RUNNER_TEMP/history/dependencies.txt"
+          python --version > "$RUNNER_TEMP/history/python.txt"
+          printf '%s\n' "$REVISION" > "$RUNNER_TEMP/history/revision.txt"
+          cat "$RUNNER_TEMP/history/openapi.json"
+          cat "$RUNNER_TEMP/history/dependencies.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: api-history-${{ matrix.revision }}
+          path: ${{ runner.temp }}/history
+          if-no-files-found: error
+          retention-days: 7
