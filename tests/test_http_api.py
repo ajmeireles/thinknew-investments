@@ -25,7 +25,7 @@ def test_capabilities_are_explicitly_unqualified():
 
 
 def test_openapi_contract():
-    schema = client.get("/openapi.json").json()
+    schema = app.openapi()
     paths = schema["paths"]
     assert schema["openapi"].startswith("3.1.")
     assert paths["/health"]["get"]["operationId"] == "getHealth"
@@ -84,3 +84,8 @@ def test_session_uses_verified_identity_only():
         }).status_code == 403
     finally:
         app.dependency_overrides.clear()
+
+
+def test_documentation_http_routes_disabled_by_default():
+    for path in ("/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"):
+        assert client.get(path).status_code == 404
