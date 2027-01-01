@@ -8,7 +8,7 @@ from collections.abc import Callable
 import os
 from uuid import UUID
 
-from investment_ledger.workos_tokens import verify_access_token, verify_jwks_token
+from investment_ledger.workos_tokens import JWKSUnavailableError, verify_access_token, verify_jwks_token
 
 
 class Health(BaseModel):
@@ -66,10 +66,15 @@ def get_identity_verifier() -> Callable[[str], SessionIdentity | None]:
         raise HTTPException(status_code=503, detail="Identity verification unavailable")
 
     def verify(token: str) -> SessionIdentity | None:
-        subject = (
-            verify_access_token(token, public_key, issuer=issuer, client_id=client_id)
-            if public_key else verify_jwks_token(token, issuer=issuer, client_id=client_id)
-        )
+        try:
+            subject = (
+                verify_access_token(token, public_key, issuer=issuer, client_id=client_id)
+                if public_key else verify_jwks_token(token, issuer=issuer, client_id=client_id)
+            )
+        except JWKSUnavailableError as exc:
+            raise HTTPException(
+                status_code=503, detail="Identity verification temporarily unavailable",
+            ) from exc
         return SessionIdentity(subject=subject) if subject else None
 
     return verify
