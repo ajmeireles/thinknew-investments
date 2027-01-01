@@ -47,7 +47,8 @@ try {
   await page.screenshot({path:join(evidence,"01-overview.png"),fullPage:true});
   for (const width of [320,375,390,768,1024,1440]) {
     await page.setViewportSize({width,height:900});
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1), "Dashboard overflow at "+width);
+    const layout = await page.evaluate(()=>({width:innerWidth,scrollWidth:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll(".shell *")].filter(el=>el.getBoundingClientRect().right>innerWidth+1 && !el.closest(".panel")).map(el=>({tag:el.tagName,cls:el.className,right:el.getBoundingClientRect().right})).slice(0,20)}));
+    assert.ok(layout.scrollWidth <= width+1, "Dashboard overflow at "+width+": "+JSON.stringify(layout));
     await page.screenshot({path:join(evidence,"dashboard-"+width+".png"),fullPage:true});
   }
   const shell = page.locator(".shell");
