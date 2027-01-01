@@ -18,7 +18,7 @@ try {
     await page.getByRole("heading",{name:"O seu património, finalmente com memória."}).waitFor();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1), "Homepage overflow at "+width);
     await page.screenshot({path:join(evidence,"home-"+width+".png"),fullPage:true});
-    await page.getByRole("link",{name:"Conhecer a plataforma",exact:true}).click();
+    await page.getByRole("link",{name:"Entrar",exact:true}).click();
     await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1), "Login overflow at "+width);
     await page.screenshot({path:join(evidence,"login-"+width+".png"),fullPage:true});
