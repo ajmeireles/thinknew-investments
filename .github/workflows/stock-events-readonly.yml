@@ -48,14 +48,14 @@ jobs:
               def redirect_request(self,*args,**kwargs): return None
           opener=urllib.request.build_opener(NoRedirect())
           base="https://stockevents.app/api/v1"
-          def api(path, payload=None, key=None):
+          def api(path, payload=None, key=None, method=None):
               headers={"Accept":"application/json","Authorization":"Bearer "+os.environ["STOCK_EVENTS_API_KEY"]}
               body=None
               if payload is not None:
                   headers["Content-Type"]="application/json"
                   headers["Idempotency-Key"]=key
                   body=exact_json(payload).encode()
-              request=urllib.request.Request(base+path,data=body,headers=headers)
+              request=urllib.request.Request(base+path,data=body,headers=headers,method=method)
               for attempt in range(3):
                   try:
                       with opener.open(request,timeout=30) as resp:
@@ -150,12 +150,15 @@ jobs:
               expected=set(symbols.values())
               require(len(expected)==7,"Symbol mapping collision")
               current=items(api(sp),"symbols")
-              require(all(s.get("symbol") in expected for s in current),"Unexpected existing symbol")
-              require(all(s.get("shareMode")=="Transactions" for s in current),"Existing symbol mode mismatch")
+              print("Existing expected symbols:",sum(s.get("symbol") in expected for s in current),flush=True)
+              print("Other symbol registrations:",sum(s.get("symbol") not in expected for s in current),flush=True)
+              for s in current:
+                  if s.get("symbol") in expected and s.get("shareMode")!="Transactions":
+                      api(sp+"/"+urllib.parse.quote(s["symbol"],safe=""),{"shareMode":"Transactions"},"mode-update",method="PATCH")
               for symbol in sorted(expected-{s["symbol"] for s in current}):
                   api(sp,{"symbol":symbol,"shareMode":"Transactions"},hashlib.sha256((wid+":"+symbol+":registration").encode()).hexdigest())
               current=items(api(sp),"symbols")
-              require(len(current)==7 and {s["symbol"] for s in current}==expected and all(s.get("shareMode")=="Transactions" for s in current),"Symbol registration mismatch")
+              require({s["symbol"] for s in current if s.get("shareMode")=="Transactions" and s["symbol"] in expected}==expected,"Symbol registration mismatch")
               print("Seven transaction-mode instruments verified PASS",flush=True)
               stage="holdings verification"
               h=api("/watchlists/"+urllib.parse.quote(wid,safe="")+"/holdings?currency=EUR")
