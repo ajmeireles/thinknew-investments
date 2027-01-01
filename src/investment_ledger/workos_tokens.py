@@ -1,5 +1,9 @@
 """WorkOS AuthKit access-token verification; no tenant authorization."""
+from functools import lru_cache
+
 import jwt
+from jwt import PyJWKClient
+
 
 
 def verify_access_token(token: str, key, *, issuer: str, client_id: str) -> str | None:
@@ -22,3 +26,27 @@ def verify_access_token(token: str, key, *, issuer: str, client_id: str) -> str 
     if not isinstance(claims["sid"], str) or not claims["sid"].startswith("session_"):
         return None
     return subject
+
+
+@lru_cache(maxsize=4)
+def jwks_client(client_id: str) -> PyJWKClient:
+    """Use only the configured WorkOS client identifier, never token URLs."""
+    if not client_id.startswith("client_") or not client_id[7:].isalnum():
+        raise ValueError("Invalid WorkOS client identifier")
+    return PyJWKClient(
+        f"https://api.workos.com/sso/jwks/{client_id}",
+        cache_jwk_set=True, lifespan=300, timeout=3,
+    )
+
+
+def verify_jwks_token(token: str, *, issuer: str, client_id: str) -> str | None:
+    if len(token) > 16384:
+        return None
+    try:
+        header = jwt.get_unverified_header(token)
+        if header.get("alg") != "RS256" or not isinstance(header.get("kid"), str):
+            return None
+        key = jwks_client(client_id).get_signing_key_from_jwt(token).key
+    except (jwt.PyJWTError, ValueError):
+        return None
+    return verify_access_token(token, key, issuer=issuer, client_id=client_id)

@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from collections.abc import Callable
 import os
 
-from investment_ledger.workos_tokens import verify_access_token
+from investment_ledger.workos_tokens import verify_access_token, verify_jwks_token
 
 
 class Health(BaseModel):
@@ -43,11 +43,14 @@ def get_identity_verifier() -> Callable[[str], SessionIdentity | None]:
     issuer = os.getenv("WORKOS_TOKEN_ISSUER")
     client_id = os.getenv("WORKOS_CLIENT_ID")
     public_key = os.getenv("WORKOS_TOKEN_PUBLIC_KEY")
-    if not issuer or not client_id or not public_key:
+    if not issuer or not client_id:
         raise HTTPException(status_code=503, detail="Identity verification unavailable")
 
     def verify(token: str) -> SessionIdentity | None:
-        subject = verify_access_token(token, public_key, issuer=issuer, client_id=client_id)
+        subject = (
+            verify_access_token(token, public_key, issuer=issuer, client_id=client_id)
+            if public_key else verify_jwks_token(token, issuer=issuer, client_id=client_id)
+        )
         return SessionIdentity(subject=subject) if subject else None
 
     return verify

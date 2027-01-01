@@ -70,3 +70,27 @@ def test_http_session_with_signed_token(key, monkeypatch):
     assert response.json() == {"subject": "user_fixture"}
     expired = jwt.encode(claims() | {"exp": 1}, key, algorithm="RS256")
     assert client.get("/v1/session", headers={"Authorization": f"Bearer {expired}"}).status_code == 401
+
+
+def test_jwks_signature_and_rotation(key, monkeypatch):
+    from types import SimpleNamespace
+
+    from investment_ledger import workos_tokens
+
+    other = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    keys = {"first": key.public_key(), "second": other.public_key()}
+
+    class FixtureClient:
+        def get_signing_key_from_jwt(self, token):
+            kid = jwt.get_unverified_header(token)["kid"]
+            if kid not in keys:
+                raise jwt.PyJWKClientError("Unknown key")
+            return SimpleNamespace(key=keys[kid])
+
+    monkeypatch.setattr(workos_tokens, "jwks_client", lambda client_id: FixtureClient())
+    for kid, signer in (("first", key), ("second", other), ("unknown", key)):
+        token = jwt.encode(claims(), signer, algorithm="RS256", headers={"kid": kid})
+        result = workos_tokens.verify_jwks_token(
+            token, issuer=claims()["iss"], client_id="client_fixture",
+        )
+        assert result == (None if kid == "unknown" else "user_fixture")
