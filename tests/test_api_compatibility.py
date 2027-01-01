@@ -1,4 +1,4 @@
-from scripts.check_api_compatibility import findings
+from investment_ledger.api_compatibility import findings
 
 
 def test_removed_operation():
