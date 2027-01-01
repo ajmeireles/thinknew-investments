@@ -15,6 +15,15 @@ For every source document:
 
 The advisory lock closes the race where two workers could both observe no row before either worker commits. It is scoped to the transaction and released automatically on commit or rollback.
 
+## Current implementation boundary
+
+`persist_document()` currently persists source documents, source records,
+financial events and tax records transactionally. The schema also contains
+documentary-evidence links, service-period links, manual-correction records and
+income-distribution details, but the generic import function does not populate
+those structures yet. They require explicit, separately tested operations and
+must not be described as replayable by the generic importer until implemented.
+
 ## Source provenance
 
 The canonical event does not contain provider-specific business logic, but its
@@ -107,7 +116,7 @@ Original source rows and original numeric text are preserved. Normalized values 
 - concurrent import of the same portfolio/document hash is serialized and remains idempotent;
 - a failed transaction must not leave a partial document;
 - source provenance remains queryable without provider-specific core logic;
-- source temporal context remains queryable;
+- source dates, timestamps and temporal provenance remain queryable;
 - source withholding is stored separately from event net cash;
 - explicit zero withholding remains different from unknown withholding;
 - committed imports can be reversed without deleting evidence;
@@ -122,6 +131,7 @@ Original source rows and original numeric text are preserved. Normalized values 
 - portfolio, tenant and broker provisioning are outside this module;
 - source-document replacement/versioning is not implemented;
 - event-level execution timestamps are not yet added to the canonical schema;
+- generic persistence does not yet write service-period links, correction records or income-distribution details;
 - no Neon connection or Cloudflare Worker/API deployment is configured yet;
 - no concrete Stock Events provider adapter or remote reversal endpoint has been qualified.
 
@@ -158,3 +168,28 @@ PostgreSQL also enforces the canonical three-letter uppercase format on portfoli
 ### FX rate direction
 
 When both currencies are present, `fx_rate` is expressed as units of `currency` per one unit of `original_currency`. For example, `original_currency=USD`, `currency=EUR` and `fx_rate=0.90` means 1 USD = 0.90 EUR. The database requires `original_amount` and `original_currency` to appear together, and an FX rate requires that original amount context.
+
+
+## Portfolio integrity backfill
+
+Migration 016 blocks new incomplete portfolios while historical rows remain reviewable. The read-only audit is:
+
+```sh
+python scripts/audit_portfolio_integrity.py
+```
+
+Remediation proposals are private JSON outside the repository and are validated with:
+
+```sh
+python scripts/validate_portfolio_remediations.py /private/path/remediations.json
+```
+
+Validation uses a dedicated read-only audit role with `BYPASSRLS`; it is not an application role and a READY result is not authorization to write. Any approved backfill requires explicit Product Owner/accounting approval, a transaction, operator/evidence/reason recording, a post-write audit and rollback on invariant failure. Ambiguous portfolios remain blocked. Only an empty audit result permits validating the deferred constraint and considering a later `NOT NULL` migration.
+
+## Numeric and currency contract
+
+Financial facts use Python `Decimal` and PostgreSQL `NUMERIC`, never binary floating point or PostgreSQL `money`. Source numeric text, locale profile and source scale remain available for audit. Parsing uses an explicit locale profile and rejects ambiguous separators; blind comma/dot replacement is not valid.
+
+Canonical storage keeps unrounded values. Rounding occurs only at an explicit reporting, broker or tax boundary and records scale, mode, reason and rule version. Values beyond supported precision are rejected or flagged rather than silently truncated. The initial implementation targets up to 18 fractional digits while retaining higher-precision source text.
+
+Currency codes are normalized to uppercase three-letter codes. Original amount/currency remain separate from any reporting amount and explicit FX evidence. An FX rate requires both currencies and a source or timestamp cannot exist without the rate. A rate is expressed as units of event currency per one unit of original currency. No rate is invented. Same-currency movements may legitimately have no FX rate. Date-only values remain dates; timezone-aware timestamps are normalized to UTC and ambiguous naive timestamps are rejected.

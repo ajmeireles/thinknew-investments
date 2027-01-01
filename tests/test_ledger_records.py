@@ -23,6 +23,8 @@ def test_adapter_links_source_event_and_tax_payloads():
     assert first["financial_event"]["portfolio_id"] == "portfolio-001"
     assert first["financial_event"]["source_record_key"] == "document-001:1"
     assert first["financial_event"]["quantity"] == Decimal(2)
+    assert first["financial_event"]["event_timestamp"] == "2026-01-02T10:00:00Z"
+    assert first["financial_event"]["fx_rate_timestamp"] is None
     assert first["tax_records"] == []
 
     dividend = records[2]
@@ -69,3 +71,23 @@ def test_adapter_rejects_empty_scope_identifiers():
         assert "portfolio_id" in str(exc)
     else:
         raise AssertionError("Expected empty portfolio_id to be rejected")
+
+
+def test_adapter_preserves_transfer_lineage_fields():
+    event = {
+        "event_type": "TRANSFER_OUT",
+        "transfer_lineage_id": "transfer-001",
+        "transfer_role": "TRANSFER_OUT",
+        "date": "2026-01-01",
+        "quantity": Decimal(1),
+        "currency": "EUR",
+    }
+
+    records = build_ledger_records(
+        [event],
+        portfolio_id="portfolio-001",
+        source_document_id="document-001",
+    )
+
+    assert records[0]["financial_event"]["transfer_lineage_id"] == "transfer-001"
+    assert records[0]["financial_event"]["transfer_role"] == "TRANSFER_OUT"

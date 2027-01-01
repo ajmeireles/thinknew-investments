@@ -22,8 +22,10 @@ class JsonApiAdapter:
         source_code: str,
         normalizer: Callable[[Mapping[str, Any]], Mapping[str, Any]],
         records_key: str = "transactions",
+        adapter_version: str = "UNVERSIONED",
     ):
         self.source_code = source_code
+        self.adapter_version = adapter_version
         self._normalizer = normalizer
         self._records_key = records_key
 

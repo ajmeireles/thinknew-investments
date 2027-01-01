@@ -4,16 +4,25 @@ Public, auditable foundation for a multi-broker and multi-portfolio investment l
 
 The project normalizes heterogeneous broker exports into a canonical financial model and supports:
 
-- multiple brokers, accounts, portfolios, currencies, and tax residences;
+- a multi-broker, multi-portfolio and multi-tenant model with future tax-residence extension points;
 - immutable source evidence and reproducible imports;
-- trades, cash movements, dividends, interest, fees, transfers, and corporate events;
-- source withholding, broker withholding, Portuguese tax assumptions, and foreign-tax credits;
+- trades, cash movements, dividends, interest, fees and transfers; corporate-action support remains future scope;
+- source and intermediary withholding facts, with Portuguese policy and foreign-tax-credit calculations kept as a qualified future layer;
 - FIFO lot tracking and reconciliation;
-- controlled synchronization with Stock Events.
+- a controlled Stock Events payload boundary; remote synchronization remains unqualified.
 
 ## Current phase
 
-Phase 0 establishes the data contract and safe ingestion architecture. No real personal financial data is stored in this repository.
+The current Draft increment provides a validated provider-neutral vertical slice:
+
+- normalized source events;
+- PostgreSQL persistence with tenant RLS;
+- custody-transfer lineage;
+- FIFO BUY/SELL calculation snapshots;
+- documentary evidence and auditable manual corrections;
+- dividend entitlement and per-unit distribution details.
+
+The project is not production-ready and does not claim complete Portuguese tax treatment or external synchronization. No personal financial data is stored in this public repository.
 
 ## Principles
 
@@ -30,7 +39,7 @@ Phase 0 establishes the data contract and safe ingestion architecture. No real p
 Source evidence -> Broker adapter -> Canonical ledger -> Calculations -> Reports/integrations
 ~~~
 
-See docs/DATA_MODEL.md, docs/IMPORT_PIPELINE.md, and docs/TAX_MODEL.md.
+Start with [docs/PROJECT.md](docs/PROJECT.md), then read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DATA_MODEL.md](docs/DATA_MODEL.md), [docs/STATUS.md](docs/STATUS.md), [docs/VALIDATION.md](docs/VALIDATION.md), [docs/IMPORT_PIPELINE.md](docs/IMPORT_PIPELINE.md), and [docs/TAX_MODEL.md](docs/TAX_MODEL.md).
 
 ## Disclaimer
 

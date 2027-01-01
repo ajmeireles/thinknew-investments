@@ -1,4 +1,5 @@
 import os
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -6,6 +7,7 @@ import pytest
 from investment_ledger.external_reversal import record_external_reversal
 from investment_ledger.import_service import import_trade_republic
 from investment_ledger.migrations import apply_migrations
+from postgres_test_helpers import reset_public_schema
 
 
 psycopg = pytest.importorskip("psycopg")
@@ -20,8 +22,7 @@ def test_trade_republic_import_service_persists_fixture():
         pytest.skip("TEST_DATABASE_URL is not configured")
 
     with psycopg.connect(database_url, autocommit=True) as connection:
-        connection.execute("DROP SCHEMA public CASCADE")
-        connection.execute("CREATE SCHEMA public")
+        reset_public_schema(connection, database_url)
         apply_migrations(connection, MIGRATIONS_DIR)
 
         tenant_id = connection.execute(
@@ -40,18 +41,57 @@ def test_trade_republic_import_service_persists_fixture():
             """,
             ("TRADE_REPUBLIC_TEST", "Trade Republic test"),
         ).fetchone()[0]
+        subject_id = connection.execute(
+            """
+            INSERT INTO tax_subjects (tenant_id, subject_type, legal_name)
+            VALUES (%s, %s, %s)
+            RETURNING id
+            """,
+            (tenant_id, "INDIVIDUAL", "Import test person"),
+        ).fetchone()[0]
+        financial_account_id = connection.execute(
+            """
+            INSERT INTO financial_accounts
+                (
+                    tenant_id, subject_id, broker_id, account_type,
+                    account_jurisdiction, external_account_id
+                )
+            VALUES (%s, %s, %s, %s, %s, %s)
+            RETURNING id
+            """,
+            (
+                tenant_id,
+                subject_id,
+                broker_id,
+                "TAXABLE_BROKERAGE",
+                "PT",
+                "account-import-001",
+            ),
+        ).fetchone()[0]
         portfolio_id = connection.execute(
             """
             INSERT INTO portfolios
-                (tenant_id, broker_id, external_account_id, display_name, base_currency)
-            VALUES (%s, %s, %s, %s, %s)
+                (
+                    tenant_id, broker_id, external_account_id, display_name,
+                    base_currency, subject_id, financial_account_id
+                )
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
             RETURNING id
             """,
-            (tenant_id, broker_id, "account-import-001", "Import test", "EUR"),
+            (
+                tenant_id,
+                broker_id,
+                "account-import-001",
+                "Import test",
+                "EUR",
+                subject_id,
+                financial_account_id,
+            ),
         ).fetchone()[0]
 
         result = import_trade_republic(
             connection,
+            tenant_id=str(tenant_id),
             portfolio_id=str(portfolio_id),
             source_content=FIXTURE.read_bytes(),
             source_filename=FIXTURE.name,
@@ -60,18 +100,25 @@ def test_trade_republic_import_service_persists_fixture():
         assert result["inserted"] is True
         assert result["normalized_event_count"] == 10
         assert result["event_count"] == 10
+        assert result["movement_reconciliation"]["cash_movement_by_currency"] == {
+            "EUR": Decimal("616.39")
+        }
+        assert result["movement_reconciliation"][
+            "technical_migration_quantity_by_instrument"
+        ] == {"IE000TEST001": Decimal(0)}
         assert connection.execute(
             "SELECT count(*) FROM financial_events"
         ).fetchone() == (10,)
         assert connection.execute(
             """
-            SELECT source_kind, source_system, source_filename
+            SELECT source_kind, source_system, source_filename, adapter_version
             FROM source_documents
             """
         ).fetchone() == (
             "BROKER_FILE_CSV",
             "trade_republic",
             FIXTURE.name,
+            "1.0",
         )
 
         event_id = connection.execute(
@@ -82,6 +129,15 @@ def test_trade_republic_import_service_persists_fixture():
             """,
             ("dividend-001",),
         ).fetchone()[0]
+        assert connection.execute(
+            """
+            SELECT event_type, event_subtype
+            FROM financial_events
+            WHERE source_transaction_id = %s
+            """,
+            ("referral-001",),
+        ).fetchone() == ("OTHER_INCOME", "REFERRAL_BONUS")
+
         sync_id = connection.execute(
             """
             INSERT INTO external_sync_records

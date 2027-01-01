@@ -22,6 +22,39 @@ semantics belong in adapters at the integration boundary. An adapter may
 translate canonical facts or return external results, but it must not redefine
 the canonical ledger or become the source of tax evidence.
 
+## Factual data and analytical independence
+
+The canonical database stores observed or explicitly corrected financial facts independently from business interpretations, analytical metrics and presentation choices.
+
+The persistence layer may store:
+
+- source and normalized event identity;
+- instrument, portfolio and account references;
+- event dates and timestamps;
+- quantities and entitlement quantities;
+- per-unit distribution amounts;
+- original and reporting currencies;
+- original amounts, exchange-rate data and converted amounts;
+- observed source withholding and net amounts;
+- source-document provenance, hashes and correction history;
+- calculation evidence and status.
+
+Database constraints protect structural integrity through keys, tenant boundaries,
+types, required structural values, technical uniqueness and valid relationships.
+They must not silently encode an unapproved interpretation of investment performance,
+dividend growth, tax treatment or reporting methodology.
+
+Analytical results are derived through queries, views, APIs or calculation services.
+They may include annual totals, trailing-period totals, dividend-per-unit evolution,
+gross/withholding/net presentations, growth metrics, projections and tax reports.
+No analytical metric is canonical unless explicitly approved and documented with its
+calculation method, input period, currency and assumptions.
+
+Regular views are preferred for current derived read models. Materialized views
+may be introduced only when measured performance requires persisted query results.
+They are caches/read models, not authoritative sources, and their refresh state must
+be explicit. Derived values must never replace or overwrite canonical facts.
+
 ## Multi-portfolio model
 
 Every financial event belongs to a portfolio/account. Consolidated reports are queries over portfolios; they do not erase portfolio boundaries.
@@ -42,7 +75,6 @@ or financial calculations.
 
 Code, documentation, schemas, tests, and anonymized fixtures are public. Real financial documents, database contents, identifiers, and credentials remain private.
 
-
 ## Regional display preferences
 
 Each tenant can have independent presentation preferences: locale, IANA timezone,
@@ -50,8 +82,6 @@ display currency and calendar. These preferences affect presentation and new use
 input defaults only. They never reinterpret historical amounts, dates, source locale,
 or exchange-rate evidence stored in the ledger.
 
-
 Application boundaries normalize locale separators, validate IANA timezones and normalize display currency codes before preferences are stored. Invalid regional settings are rejected rather than silently falling back.
-
 
 Preference updates use an idempotent upsert per tenant. The normalized profile is returned to the caller, while ledger events and source provenance remain untouched.

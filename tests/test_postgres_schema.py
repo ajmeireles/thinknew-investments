@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from investment_ledger.migrations import apply_migrations
+from postgres_test_helpers import reset_public_schema
 
 
 psycopg = pytest.importorskip("psycopg")
@@ -18,30 +19,18 @@ def test_initial_schema_executes_in_postgresql():
         pytest.skip("TEST_DATABASE_URL is not configured")
 
     with psycopg.connect(database_url, autocommit=True) as connection:
+        reset_public_schema(connection, database_url)
         first_run = apply_migrations(connection, MIGRATIONS_DIR)
         second_run = apply_migrations(connection, MIGRATIONS_DIR)
 
-        assert first_run == [
-            "001_initial_ledger.sql",
-            "002_allow_event_dependent_quantities.sql",
-            "003_add_document_reversal.sql",
-            "004_add_external_reversal_state.sql",
-            "005_add_reversal_request_origin.sql",
-            "006_add_source_provenance.sql",
-            "007_add_temporal_provenance.sql",
-            "008_add_fx_rate_provenance.sql",
-            "009_validate_fx_context.sql",
-            "010_add_tenant_display_preferences.sql",
-            "011_add_event_timestamp.sql",
-            "012_enforce_currency_code_format.sql",
-            "013_validate_original_amount_context.sql",
-            "014_add_global_tax_subject_model.sql",
-            "015_enforce_tenant_isolation.sql",
-        ]
+        expected_migrations = sorted(
+            migration.name for migration in MIGRATIONS_DIR.glob("*.sql")
+        )
+        assert first_run == expected_migrations
         assert second_run == []
         assert connection.execute(
             "SELECT count(*) FROM schema_migrations"
-        ).fetchone() == (15,)
+        ).fetchone() == (len(expected_migrations),)
 
         table_names = {
             row[0]
@@ -123,6 +112,24 @@ def test_initial_schema_executes_in_postgresql():
             }
             assert "tenant_id" in columns
 
+        assert connection.execute(
+            """
+            SELECT conname
+            FROM pg_constraint
+            WHERE conrelid = 'financial_accounts'::regclass
+              AND conname = 'financial_accounts_tenant_broker_external_unique'
+            """
+        ).fetchone() == ("financial_accounts_tenant_broker_external_unique",)
+
+        assert connection.execute(
+            """
+            SELECT conname, convalidated
+            FROM pg_constraint
+            WHERE conrelid = 'portfolios'::regclass
+              AND conname = 'portfolios_subject_account_required'
+            """
+        ).fetchone() == ("portfolios_subject_account_required", False)
+
         event_columns = {
             row[0]
             for row in connection.execute(
@@ -135,19 +142,36 @@ def test_initial_schema_executes_in_postgresql():
             )
         }
         assert "event_timestamp" in event_columns
-
-        fx_columns = {
+        calculation_columns = {
             row[0]
             for row in connection.execute(
                 """
                 SELECT column_name
                 FROM information_schema.columns
                 WHERE table_schema = 'public'
-                  AND table_name = 'financial_events'
+                  AND table_name = 'tax_calculation_runs'
                 """
             )
         }
-        assert {"fx_rate_source", "fx_rate_timestamp"} <= fx_columns
+        assert {
+            "input_event_ids",
+            "result_snapshot",
+            "completed_at",
+        } <= calculation_columns
+        assert {"fx_rate_source", "fx_rate_timestamp"} <= event_columns
+        assert {"transfer_lineage_id", "transfer_role"} <= event_columns
+
+        transfer_role_constraint = connection.execute(
+            """
+            SELECT conname
+            FROM pg_constraint
+            WHERE conrelid = 'financial_events'::regclass
+              AND conname = 'financial_events_transfer_lineage_required'
+            """
+        ).fetchone()
+        assert transfer_role_constraint == (
+            "financial_events_transfer_lineage_required",
+        )
 
         provenance_columns = {
             row[0]
@@ -170,3 +194,138 @@ def test_initial_schema_executes_in_postgresql():
             "source_timezone",
             "source_calendar",
         } <= provenance_columns
+
+
+def test_rls_isolates_tenants_for_non_owner_role():
+    database_url = os.getenv("TEST_DATABASE_URL")
+    if not database_url:
+        pytest.skip("TEST_DATABASE_URL is not configured")
+
+    with psycopg.connect(database_url, autocommit=True) as connection:
+        reset_public_schema(connection, database_url)
+        apply_migrations(connection, MIGRATIONS_DIR)
+        assert connection.execute(
+        """
+        SELECT relrowsecurity, relforcerowsecurity
+        FROM pg_class
+        WHERE oid = 'portfolios'::regclass
+        """
+    ).fetchone() == (True, True)
+
+        connection.execute(
+            "DO $$ BEGIN CREATE ROLE tenant_rls_test_user NOLOGIN; "
+            "EXCEPTION WHEN duplicate_object THEN NULL; END $$"
+        )
+        tenant_one = connection.execute(
+            "INSERT INTO tenants (name) VALUES (%s) RETURNING id",
+            ("RLS tenant one",),
+        ).fetchone()[0]
+        tenant_two = connection.execute(
+            "INSERT INTO tenants (name) VALUES (%s) RETURNING id",
+            ("RLS tenant two",),
+        ).fetchone()[0]
+        broker_id = connection.execute(
+            """
+            INSERT INTO brokers (provider_code, display_name)
+            VALUES (%s, %s)
+            RETURNING id
+            """,
+            ("RLS_TEST", "RLS test broker"),
+        ).fetchone()[0]
+        subject_one = connection.execute(
+            """
+            INSERT INTO tax_subjects (tenant_id, subject_type, legal_name)
+            VALUES (%s, %s, %s)
+            RETURNING id
+            """,
+            (tenant_one, "INDIVIDUAL", "RLS person one"),
+        ).fetchone()[0]
+        subject_two = connection.execute(
+            """
+            INSERT INTO tax_subjects (tenant_id, subject_type, legal_name)
+            VALUES (%s, %s, %s)
+            RETURNING id
+            """,
+            (tenant_two, "INDIVIDUAL", "RLS person two"),
+        ).fetchone()[0]
+        account_one = connection.execute(
+            """
+            INSERT INTO financial_accounts
+                (
+                    tenant_id, subject_id, broker_id, account_type,
+                    external_account_id
+                )
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING id
+            """,
+            (tenant_one, subject_one, broker_id, "TAXABLE_BROKERAGE", "rls-one"),
+        ).fetchone()[0]
+        account_two = connection.execute(
+            """
+            INSERT INTO financial_accounts
+                (
+                    tenant_id, subject_id, broker_id, account_type,
+                    external_account_id
+                )
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING id
+            """,
+            (tenant_two, subject_two, broker_id, "TAXABLE_BROKERAGE", "rls-two"),
+        ).fetchone()[0]
+        connection.execute(
+            """
+            INSERT INTO portfolios
+                (
+                    tenant_id, broker_id, external_account_id, display_name,
+                    base_currency, subject_id, financial_account_id
+                )
+            VALUES (%s, %s, %s, %s, %s, %s, %s),
+                   (%s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                tenant_one, broker_id, "rls-one", "RLS one", "EUR",
+                subject_one, account_one,
+                tenant_two, broker_id, "rls-two", "RLS two", "EUR",
+                subject_two, account_two,
+            ),
+        )
+        connection.execute(
+            "GRANT USAGE ON SCHEMA public, app TO tenant_rls_test_user"
+        )
+        connection.execute(
+            "GRANT SELECT ON tenants, portfolios TO tenant_rls_test_user"
+        )
+        connection.execute("SET ROLE tenant_rls_test_user")
+
+        connection.execute(
+            "SELECT set_config('app.tenant_id', %s, false)",
+            (str(tenant_one),),
+        )
+        assert connection.execute(
+            "SELECT count(*) FROM portfolios"
+        ).fetchone() == (1,)
+        assert connection.execute(
+            "SELECT tenant_id FROM portfolios"
+        ).fetchone() == (tenant_one,)
+
+        connection.execute(
+            "SELECT set_config('app.tenant_id', %s, false)",
+            (str(tenant_two),),
+        )
+        assert connection.execute(
+            "SELECT count(*) FROM portfolios"
+        ).fetchone() == (1,)
+        assert connection.execute(
+            "SELECT tenant_id FROM portfolios"
+        ).fetchone() == (tenant_two,)
+
+        connection.execute(
+            "SELECT set_config('app.tenant_id', '', false)"
+        )
+        assert connection.execute(
+            "SELECT count(*) FROM portfolios"
+        ).fetchone() == (0,)
+
+        connection.execute("RESET ROLE")
+        connection.execute("DROP OWNED BY tenant_rls_test_user")
+        connection.execute("DROP ROLE tenant_rls_test_user")
