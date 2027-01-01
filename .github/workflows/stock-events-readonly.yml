@@ -1,4 +1,4 @@
-name: Stock Events visible cash qualification
+name: Stock Events visible dividend qualification
 on:
   push:
     branches: [test/stock-events-readonly]
@@ -47,14 +47,18 @@ jobs:
           assert w.get("share") is False and w.get("inCombinedView") is False
           q="/transactions?"+urllib.parse.urlencode({"watchlistId":wid})
           rows=data(call(q))
-          assert len(rows)==3 and all(t.get("symbol")=="AAPL" and str(t.get("notes","")).startswith("ThinkNew synthetic qualification") for t in rows)
-          symbols=data(call(path+"/symbols"))
-          assert len(symbols)==1 and symbols[0]["symbol"]=="AAPL"
-          call(path+"/symbols","POST",{"symbol":"CASH_USD","shareMode":"Transactions"})
-          payload={"watchlistId":wid,"symbol":"CASH_USD","date":"2026-12-27T00:00:00Z","change":1,"price":1000,"priceCurrency":"USD","toCash":True,"feesAmount":0,"feesPercent":0,"type":"DEFAULT","notes":"ThinkNew synthetic qualification cash deposit"}
-          call("/transactions","POST",payload,"thinknew-visible-cash-deposit-v1")
+          assert len(rows)==4 and all(t.get("symbol") in ("AAPL","CASH_USD") and str(t.get("notes","")).startswith("ThinkNew synthetic qualification") for t in rows)
           h=data(call(path+"/holdings?currency=USD"))
-          print("Synthetic cash:",h.get("cash"))
-          print("Expected cash: 912 USD")
-          assert Decimal(str(h.get("cash")))==912,"Cash calculation mismatch"
+          assert Decimal(str(h.get("cash")))==912
+          payload={"watchlistId":wid,"symbol":"AAPL","date":"2026-12-31T00:00:00Z","change":1,"price":5,"priceCurrency":"USD","toCash":True,"feesAmount":0,"feesPercent":0,"type":"DIVIDEND","notes":"ThinkNew synthetic qualification dividend"}
+          obj=data(call("/transactions","POST",payload,"thinknew-visible-dividend-v1"))
+          got=data(call("/transactions/"+urllib.parse.quote(obj["id"],safe="")))
+          for field in ("symbol","type","change","price","priceCurrency","toCash"):
+              assert got.get(field)==payload[field],field
+          print("Dividend transaction round trip PASS")
+          h=data(call(path+"/holdings?currency=USD"))
+          print("Synthetic cash after dividend:",h.get("cash"))
+          print("Synthetic shares:",[v.get("shares") for v in h.get("holdings",[]) if v.get("symbol")=="AAPL"])
+          assert Decimal(str(h.get("cash")))==917,"Dividend cash mismatch"
+          assert any(v.get("symbol")=="AAPL" and v.get("shares")==1 for v in h.get("holdings",[]))
           PY
