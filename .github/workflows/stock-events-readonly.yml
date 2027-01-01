@@ -1,4 +1,4 @@
-name: Private Stock Events transfer preflight
+name: Private Stock Events BUY SELL transfer
 on:
   push:
     branches: [test/stock-events-readonly]
@@ -9,79 +9,161 @@ concurrency:
   group: stock-events-test-transfer
   cancel-in-progress: false
 jobs:
-  verify:
+  transfer:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
-      - name: Validate source scope and API contract without disclosing records
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Transfer only scoped posted trades to the exact test destination
         env:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
           STOCK_EVENTS_API_KEY: ${{ secrets.STOCK_EVENTS_API_KEY }}
           SOURCE_SCOPE: ${{ secrets.STOCK_EVENTS_SOURCE_SCOPE }}
           PGOPTIONS: "-c default_transaction_read_only=on -c statement_timeout=15000"
+          PYTHONPATH: src
         run: |
           set +x
           python3 - <<'PY'
-          import json, os, subprocess, sys, urllib.request, urllib.error, uuid
-          def require(condition, stage):
-              if not condition:
-                  print(stage + " FAIL", flush=True)
-                  sys.exit(1)
+          import collections, decimal, hashlib, json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, uuid
+          from investment_ledger.integrations.stock_events.payload import build_stock_events_transaction
+          D=decimal.Decimal
+          stage="initialization"
+          sent=0
+          class SafeFailure(Exception):
+              pass
+          def require(condition, label):
+              if not condition: raise SafeFailure(label)
+          def exact_json(v):
+              if isinstance(v,D):
+                  require(v.is_finite(),"Nonfinite numeric")
+                  return format(v,"f")
+              if isinstance(v,dict):
+                  return "{"+",".join(json.dumps(k)+":"+exact_json(x) for k,x in v.items())+"}"
+              if isinstance(v,list):
+                  return "["+",".join(exact_json(x) for x in v)+"]"
+              return json.dumps(v,allow_nan=False,separators=(",",":"))
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          opener=urllib.request.build_opener(NoRedirect())
+          base="https://stockevents.app/api/v1"
+          def api(path, payload=None, key=None):
+              headers={"Accept":"application/json","Authorization":"Bearer "+os.environ["STOCK_EVENTS_API_KEY"]}
+              body=None
+              if payload is not None:
+                  headers["Content-Type"]="application/json"
+                  headers["Idempotency-Key"]=key
+                  body=exact_json(payload).encode()
+              request=urllib.request.Request(base+path,data=body,headers=headers)
+              for attempt in range(3):
+                  try:
+                      with opener.open(request,timeout=30) as resp:
+                          raw=resp.read()
+                          return json.loads(raw,parse_float=D) if raw else None
+                  except urllib.error.HTTPError as ex:
+                      if ex.code==429 and attempt<2:
+                          try: delay=int(ex.headers.get("Retry-After","5"))
+                          except ValueError: delay=5
+                          time.sleep(max(1,min(delay,30)))
+                          continue
+                      raise SafeFailure("Stock Events HTTP "+str(ex.code)) from None
+          def items(obj, collection):
+              if isinstance(obj,list): return obj
+              if isinstance(obj,dict):
+                  for k in (collection,"data","items","results"):
+                      if isinstance(obj.get(k),list): return obj[k]
+                      if isinstance(obj.get(k),dict) and isinstance(obj[k].get(collection),list): return obj[k][collection]
+              raise SafeFailure("Unrecognized "+collection+" list")
+          def same_trade(remote,p):
+              try:
+                  return (str(remote.get("watchlistId"))==str(p["watchlistId"])
+                          and remote.get("symbol")==p["symbol"]
+                          and str(remote.get("date",""))[:10]==p["date"][:10]
+                          and D(str(remote.get("change")))==p["change"]
+                          and D(str(remote.get("price")))==p["price"]
+                          and remote.get("priceCurrency")==p["priceCurrency"]
+                          and D(str(remote.get("feesAmount") or 0))==p["feesAmount"]
+                          and remote.get("toCash")==p["toCash"])
+              except (ValueError,TypeError,decimal.InvalidOperation):
+                  return False
           try:
+              stage="scoped read"
               scope=json.loads(os.environ["SOURCE_SCOPE"])
               tenant=str(uuid.UUID(scope["tenant"]))
               portfolio=str(uuid.UUID(scope["portfolio"]))
               symbols=scope["symbols"]
-              require(len(symbols)==7, "Mapping scope")
+              require(len(symbols)==7,"Invalid symbol scope")
               cmd=["psql",os.environ["NEON_DATABASE_URL"],"-X","-qAt","-v","ON_ERROR_STOP=1","-v","tenant="+tenant,"-v","portfolio="+portfolio]
               query=r"""BEGIN READ ONLY;
           SELECT set_config('app.tenant_id', :'tenant', true) AS tenant_context \gset
-          SELECT json_build_object('buy',count(*) FILTER(WHERE e.event_type='BUY'),'sell', count(*) FILTER(WHERE e.event_type='SELL'),'isins',json_agg(DISTINCT i.isin),'invalid',count(*) FILTER(WHERE e.trade_date IS NULL OR e.quantity IS NULL OR (e.event_type='BUY' AND e.quantity <= 0) OR (e.event_type='SELL' AND e.quantity >= 0) OR e.unit_price IS NULL OR e.unit_price <= 0 OR e.currency <> 'EUR' OR e.currency IS NULL OR e.fee_amount < 0))
+          SELECT coalesce(json_agg(json_build_object('id',e.id::text,'event_type',e.event_type,'trade_date',e.trade_date::text,'instrument_isin',i.isin,'quantity',e.quantity::text,'unit_price',e.unit_price::text,'currency',e.currency,'fee_amount',e.fee_amount::text) ORDER BY e.trade_date,e.event_timestamp NULLS LAST,e.id),'[]'::json)
           FROM public.financial_events e JOIN public.instruments i ON i.id=e.instrument_id
           WHERE e.portfolio_id=:'portfolio'::uuid AND e.status='POSTED' AND e.event_type IN ('BUY','SELL');
           COMMIT;"""
-              p=subprocess.run(cmd,input=query,text=True,capture_output=True,timeout=30)
-              require(p.returncode==0,"Scoped read")
-              counts=json.loads(p.stdout)
-              require(counts["buy"]==170 and counts["sell"]==1 and not counts["invalid"] and set(counts["isins"])==set(symbols),"Source integrity")
-              print("Scoped source and symbol mapping PASS",flush=True)
-              base="https://stockevents.app/api/v1"
-              def get(path, auth=True):
-                  headers={"Accept":"application/json"}
-                  if auth: headers["Authorization"]="Bearer "+os.environ["STOCK_EVENTS_API_KEY"]
-                  with urllib.request.urlopen(urllib.request.Request(base+path, headers=headers),timeout=30) as resp:
-                      return resp.read()
-              spec=get("/openapi.yaml",False).decode()
-              # Public contract only; never print any account response.
-              try:
-                  import yaml
-                  doc=yaml.safe_load(spec)
-                  for endpoint in ("/watchlists","/transactions"):
-                      path=doc["paths"].get(endpoint) or doc["paths"].get("/api/v1"+endpoint)
-                      for method in ("get","post"):
-                          if path and method in path:
-                              op=path[method]
-                              print("PUBLIC CONTRACT",endpoint,method,"parameters",json.dumps(op.get("parameters",[])),"response",json.dumps(op.get("responses",{}).get("200",{}))[:2500],"request",json.dumps(op.get("requestBody",{}))[:1500],flush=True)
-                  print("PUBLIC SCHEMA NAMES",", ".join(doc.get("components",{}).get("schemas",{})),flush=True)
-              except ImportError:
-                  print("PUBLIC CONTRACT YAML")
-                  print(spec[:30000])
-              data=json.loads(get("/watchlists"))
-              if isinstance(data,list):
-                  items=data
-              elif isinstance(data,dict):
-                  items=next((data[k] for k in ("data","watchlists","items","results") if isinstance(data.get(k),list)),None)
-              else:
-                  items=None
-              require(items is not None,"Watchlist response")
-              matches=[x for x in items if isinstance(x,dict) and (x.get("name")=="Teste - TR" or x.get("title")=="Teste - TR")]
-              require(len(matches)==1,"Exact destination")
-              print("Exact test destination PASS",flush=True)
-              print("Account response shape only:", sorted(matches[0].keys()),flush=True)
-          except urllib.error.HTTPError as ex:
-              print("Stock Events HTTP",ex.code,flush=True)
+              p=subprocess.run(cmd,input=query,text=True,capture_output=True,timeout=45)
+              require(p.returncode==0,"Scoped read failed")
+              rows=json.loads(p.stdout)
+              require(collections.Counter(e["event_type"] for e in rows)=={"BUY":170,"SELL":1},"Source count changed")
+              require(len({e["id"] for e in rows})==len(rows),"Duplicate canonical identity")
+              require(set(e["instrument_isin"] for e in rows)==set(symbols),"Unmapped source instrument")
+              stage="destination"
+              watchlists=items(api("/watchlists"),"watchlists")
+              dest=[w for w in watchlists if w.get("name")=="Teste - TR" and not w.get("isDeleted")]
+              require(len(dest)==1,"Exact test destination not unique")
+              wid=str(dest[0]["id"])
+              require(bool(wid),"Missing destination identity")
+              stage="payload validation"
+              payloads={}
+              for e in rows:
+                  require(e["currency"]=="EUR","Currency outside authorized scope")
+                  quantity=D(e["quantity"])
+                  require(quantity.is_finite() and (quantity>0 if e["event_type"]=="BUY" else quantity<0),"Invalid signed quantity")
+                  e["quantity"]=abs(quantity)
+                  e["unit_price"]=D(e["unit_price"])
+                  e["fee_amount"]=D(e["fee_amount"] or "0")
+                  require(e["unit_price"].is_finite() and e["fee_amount"].is_finite(),"Invalid money fields")
+                  marker=hashlib.sha256(("thinknew-stock-events-v1:"+wid+":"+e["id"]).encode()).hexdigest()
+                  payload=build_stock_events_transaction(e,watchlist_id=wid,symbol_map=symbols)
+                  payload["notes"]="ThinkNew:"+marker
+                  exact_json(payload)
+                  payloads[payload["notes"]]=(marker,payload)
+              require(len(payloads)==len(rows),"Payload identity collision")
+              print("Source and destination validation PASS",flush=True)
+              stage="existing transaction reconciliation"
+              path="/transactions?"+urllib.parse.urlencode({"watchlistId":wid})
+              def existing():
+                  remote=items(api(path),"transactions")
+                  found={}
+                  for t in remote:
+                      note=t.get("notes")
+                      require(note in payloads,"Unrelated transaction in test destination; no deletion")
+                      require(note not in found,"Duplicate remote marker")
+                      require(same_trade(t,payloads[note][1]),"Remote/source transaction mismatch")
+                      found[note]=t
+                  return found
+              found=existing()
+              stage="transfer"
+              for note,(key,payload) in payloads.items():
+                  if note in found: continue
+                  api("/transactions",payload,key)
+                  sent+=1
+                  if sent==1:
+                      stage="first transaction verification"
+                      confirmed=existing()
+                      require(note in confirmed,"First transaction not visible")
+                      stage="transfer"
+                  time.sleep(0.10)
+              stage="final reconciliation"
+              found=existing()
+              require(set(found)==set(payloads),"Final remote marker set differs")
+              print("BUY/SELL transfer and full remote reconciliation PASS",flush=True)
+          except SafeFailure as exc:
+              print("Transfer stopped at "+stage+": "+str(exc),flush=True)
+              print("Remote may contain partial results; reconcile before retry.",flush=True)
               sys.exit(1)
-          except Exception as ex:
-              print("Preflight failed:",type(ex).__name__,flush=True)
+          except Exception as exc:
+              print("Transfer stopped at "+stage+": "+type(exc).__name__,flush=True)
+              print("Remote may contain partial results; reconcile before retry.",flush=True)
               sys.exit(1)
           PY
