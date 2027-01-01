@@ -201,6 +201,8 @@ def persist_document(
             )
 
             event_data = record["financial_event"]
+            event_period_id = event_data.get("portfolio_service_period_id")
+            _validate_service_period(connection, portfolio_id, event_period_id)
             if source_format in {"trade_republic", "trade_republic_csv"}:
                 transaction_id = event_data.get("source_transaction_id")
                 if not transaction_id or transaction_id != source_record_data.get(
@@ -231,8 +233,6 @@ def persist_document(
                     )
                     continue
             inserted_events += 1
-            event_period_id = event_data.get("portfolio_service_period_id")
-            _validate_service_period(connection, portfolio_id, event_period_id)
             event_currency, original_currency = validate_event_currency_context(
                 currency=event_data.get("currency"),
                 original_currency=event_data.get("original_currency"),
