@@ -3,6 +3,7 @@ name: Frontend preview
 on:
   push:
     branches:
+      - main
       - prototype/investments-frontend
     paths:
       - 'frontend/**'
@@ -16,12 +17,11 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: pages-${{ github.event_name }}
-  cancel-in-progress: true
-
 jobs:
   build:
+    concurrency:
+      group: frontend-build-${{ github.ref }}-${{ github.event_name }}
+      cancel-in-progress: true
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
@@ -42,22 +42,27 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/browser-test" --no-fund --no-audit playwright@1.56.1
           npm audit --prefix "$RUNNER_TEMP/browser-test" --audit-level=high
           "$RUNNER_TEMP/browser-test/node_modules/.bin/playwright" install --with-deps chromium
-          npm run dev -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/frontend-server.log" 2>&1 &
+          npm exec -- vite preview --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/frontend-server.log" 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          ready=false
           for i in {1..30}; do
-            if curl -fsS http://127.0.0.1:4173/thinknew-investments/ >/dev/null; then break; fi
+            if curl -fsS http://127.0.0.1:4173/thinknew-investments/ >/dev/null; then ready=true; break; fi
             sleep 1
           done
+          if [ "$ready" != true ]; then cat "$RUNNER_TEMP/frontend-server.log"; exit 1; fi
           node tests/browser-smoke.mjs
       - name: Upload Pages artifact
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/prototype/investments-frontend'
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/prototype/investments-frontend')
         uses: actions/upload-pages-artifact@v3
         with:
           path: frontend/dist
 
   deploy:
-    if: github.ref == 'refs/heads/prototype/investments-frontend' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/prototype/investments-frontend') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     permissions:
       contents: read
       pages: write
