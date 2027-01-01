@@ -1,3 +1,14 @@
+import type { operations } from "./contract.generated";
+
+type Capabilities = operations["getCapabilities"]["responses"][200]["content"]["application/json"];
+
+function isFoundationCapabilities(value: unknown): value is Capabilities {
+  if (!value || typeof value !== "object") return false;
+  return "mode" in value && value.mode === "foundation"
+    && "authenticated_data" in value && value.authenticated_data === false
+    && "private_data" in value && value.private_data === false;
+}
+
 export async function checkApi(base: string | undefined): Promise<string> {
   if (!base) return "API not configured — synthetic preview only.";
   try {
@@ -12,8 +23,8 @@ export async function checkApi(base: string | undefined): Promise<string> {
       credentials: "omit", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) throw new Error("HTTP failure");
-    const data = await response.json();
-    if (!data || typeof data !== "object" || data.mode !== "foundation" || data.authenticated_data !== false || data.private_data !== false) {
+    const data: unknown = await response.json();
+    if (!isFoundationCapabilities(data)) {
       return "API contract not supported by this preview.";
     }
     return "API reachable — private data unavailable.";

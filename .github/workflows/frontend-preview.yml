@@ -37,20 +37,6 @@ jobs:
       - name: Dependency audit (high and critical gate)
         run: npm audit --audit-level=high
       - run: npm test
-      - name: Build unconfigured public preview
-        if: github.event_name == 'pull_request'
-        env:
-          VITE_WORKOS_CLIENT_ID: ''
-        run: npm run build
-      - name: Build configured DEV preview
-        if: github.event_name != 'pull_request'
-        env:
-          VITE_WORKOS_CLIENT_ID: ${{ vars.WORKOS_CLIENT_ID }}
-        run: npm run build
-      - name: Build isolated authentication test fixture
-        env:
-          VITE_WORKOS_CLIENT_ID: client_TESTONLY123
-        run: npm run build -- --outDir dist-auth-test
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -84,6 +70,21 @@ jobs:
           const invalid: Capabilities = { ...valid, private_data: true };
           EOF
           ./node_modules/.bin/tsc --strict --noEmit --skipLibCheck "$tool_dir/contract-check.ts"
+          cp "$tool_dir/contract.ts" src/features/api/contract.generated.ts
+      - name: Build unconfigured public preview
+        if: github.event_name == 'pull_request'
+        env:
+          VITE_WORKOS_CLIENT_ID: ''
+        run: npm run build
+      - name: Build configured DEV preview
+        if: github.event_name != 'pull_request'
+        env:
+          VITE_WORKOS_CLIENT_ID: ${{ vars.WORKOS_CLIENT_ID }}
+        run: npm run build
+      - name: Build isolated authentication test fixture
+        env:
+          VITE_WORKOS_CLIENT_ID: client_TESTONLY123
+        run: npm run build -- --outDir dist-auth-test
       - name: Build local API integration fixture
         env:
           VITE_API_BASE_URL: http://127.0.0.1:4175
