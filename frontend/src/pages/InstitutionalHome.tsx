@@ -12,7 +12,7 @@ export function InstitutionalHome() {
     <header className="institutional-header">
       <div className="institutional-shell institutional-nav">
         <a className="tn-brand" href="#inicio" aria-label="ThinkNew Financial">
-          <img src="/thinknew-investments/tni_insignia.svg" alt="" />
+          <img src={`${import.meta.env.BASE_URL}tni_insignia.svg`} alt="" />
           <span>thinkNew<small>FINANCIAL</small></span>
         </a>
         <nav className="institutional-links" aria-label="Navegação principal">
@@ -84,7 +84,7 @@ export function InstitutionalHome() {
 
       <section className="institutional-bottom" id="apoio">
         <div className="institutional-shell institutional-bottom-grid">
-          <div><a className="tn-brand" href="#inicio"><img src="/thinknew-investments/tni_insignia.svg" alt="" /><span>thinkNew<small>FINANCIAL</small></span></a><p>Gestão financeira com clareza, controlo e continuidade.</p></div>
+          <div><a className="tn-brand" href="#inicio"><img src={`${import.meta.env.BASE_URL}tni_insignia.svg`} alt="" /><span>thinkNew<small>FINANCIAL</small></span></a><p>Gestão financeira com clareza, controlo e continuidade.</p></div>
           <div><h3>Produto</h3><a href="#funcionalidades">Funcionalidades</a><a href="#seguranca">Visão</a><a href="#/login">Área reservada</a></div>
           <div><h3>Conhecimento</h3><a href="#apoio">Documentação</a><a href="#apoio">Notas de versão</a><a href="#apoio">Perguntas frequentes</a></div>
           <div><h3>Contacto</h3><a href="mailto:hello@thinknew.pt">hello@thinknew.pt</a><a href="#/login">Pedir demonstração</a></div>
