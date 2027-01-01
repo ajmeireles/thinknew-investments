@@ -71,7 +71,7 @@ try {
     if (scenario==="unsolicited") {
       await page.goto(base+"?code=unsolicited-code");
     } else {
-      await page.goto(base);
+      await page.goto(base+"#/app");
       await page.getByRole("button",{name:"Account",exact:true}).click();
       await page.getByRole("button",{name:"Create account"}).waitFor();
       if (scenario==="sign-up") await page.screenshot({path:join(evidence,"08-auth-entry.png"),fullPage:true});
