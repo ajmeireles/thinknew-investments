@@ -163,6 +163,7 @@ jobs:
                   amounts=[D(str(x["amount"])) for x in h["positions"] if x.get("symbol") in set(symbols.values())]
                   total=sum(amounts,D(0))
                   print("Annual comparison",row["year"],"gross match to cent",total.quantize(D(".01"))==D(row["gross"]).quantize(D(".01")),"net match to cent",total.quantize(D(".01"))==D(row["net"]).quantize(D(".01")),flush=True)
+                  print("Uniform 28 percent comparison",row["year"],"match to cent",total.quantize(D(".01"))==(D(row["gross"])*D(".72")).quantize(D(".01")),flush=True)
               print("Dividend comparison completed without external writes PASS",flush=True)
           except SafeFailure as exc:
               print("Transfer stopped at "+stage+": "+str(exc),flush=True)
