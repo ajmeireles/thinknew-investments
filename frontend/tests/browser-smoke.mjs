@@ -37,7 +37,7 @@ try {
   assert.match(await shell.getAttribute("class"), /palette-default/);
   await page.getByRole("button", {name:"Done", exact:true}).click();
   await page.getByRole("button", {name:"Refresh", exact:true}).click();
-  await page.getByRole("status").filter({hasText:"Synthetic data refreshed at"}).waitFor();
+  await page.getByRole("status").filter({hasText:"API not configured — synthetic preview only."}).waitFor();
   await page.getByRole("button", {name:"Account",exact:true}).click();
   const accountConfigured = await page.getByRole("button", {name:"Create account"}).count() === 1;
   if (accountConfigured) {
