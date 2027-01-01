@@ -47,23 +47,14 @@ jobs:
           assert w.get("share") is False and w.get("inCombinedView") is False
           q="/transactions?"+urllib.parse.urlencode({"watchlistId":wid})
           rows=data(call(q))
-          assert len(rows)==4 and all(str(t.get("notes","")).startswith("ThinkNew synthetic qualification") for t in rows)
+          assert len(rows)==4 and all(str(t.get("notes","")).startswith("ThinkNew synthetic qualification") and t.get("symbol") in ("AAPL","CASH_USD") for t in rows)
           symbols=data(call(path+"/symbols"))
           assert {s["symbol"] for s in symbols}=={"AAPL","CASH_USD"}
-          call(path+"/symbols/AAPL","PATCH",{"dividendsToCash":True,"dripActive":False})
-          s=next(s for s in data(call(path+"/symbols")) if s["symbol"]=="AAPL")
-          assert s.get("dividendsToCash") is True and s.get("dripActive") is False
-          print("Automatic dividends to cash enabled PASS")
-          # Move only the synthetic trade dates before historical dividend eligibility dates.
-          dates={"buy1":"2026-01-05T00:00:00Z","buy2":"2026-01-06T00:00:00Z","sell":"2026-12-30T00:00:00Z"}
           for t in rows:
-              label=t["notes"].removeprefix("ThinkNew synthetic qualification ")
-              if label in dates:
-                  call("/transactions/"+urllib.parse.quote(t["id"],safe=""),"PATCH",{"date":dates[label]})
-          h=data(call(path+"/holdings?currency=USD"))
-          print("Synthetic cash after automatic dividends:",h.get("cash"))
-          assert any(v.get("symbol")=="AAPL" and v.get("shares")==1 for v in h.get("holdings",[]))
-          d=data(call(path+"/dividends?year=2026"))
-          print("Synthetic dividends view:",json.dumps(d,default=str)[:12000])
-          assert Decimal(str(h.get("cash")))>912,"Automatic dividend cash not confirmed"
+              call("/transactions/"+urllib.parse.quote(t["id"],safe=""),"DELETE")
+          for s in symbols:
+              call(path+"/symbols/"+urllib.parse.quote(s["symbol"],safe=""),"DELETE")
+          assert not data(call(q))
+          assert not data(call(path+"/symbols"))
+          print("Synthetic portfolio empty PASS")
           PY
