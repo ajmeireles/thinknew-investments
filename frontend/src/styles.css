@@ -89,3 +89,12 @@ button:disabled{cursor:not-allowed;opacity:.65}.nav a[aria-disabled=true]{cursor
 .transaction-scroll .table td:nth-child(2){min-width:0}
 .tn-back{display:inline-flex;align-items:center;min-height:44px}
 @media(max-width:900px){.shell .icon-button,.shell .profile-button,.shell .nav a:not([aria-disabled=true]){min-width:44px;min-height:44px}}
+
+/* Visual evidence follow-up: preserve the wordmark and give tablet data room. */
+.institutional-header,.institutional-bottom,.institutional-footer{background:var(--tn-deep)}
+.institutional .institutional-header .tn-brand{color:#fff}
+.institutional-bottom-grid>div>span{display:block;margin:9px 0}
+.tn-dash-label{display:block;color:#a7c0b5}
+.tn-dash-grid span,.institutional-terminal-bar{color:#a7c0b5}
+.institutional-statement p{margin-top:12px}
+@media(min-width:901px) and (max-width:1180px){.shell .cards{grid-template-columns:repeat(2,minmax(0,1fr))}.shell .section{grid-template-columns:minmax(0,1fr)}}
