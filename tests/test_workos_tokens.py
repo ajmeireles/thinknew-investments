@@ -102,3 +102,40 @@ def test_jwks_signature_and_rotation(key, monkeypatch):
             token, issuer=claims()["iss"], client_id="client_fixture",
         )
         assert result == (None if kid == "unknown" else "user_fixture")
+
+
+@pytest.mark.parametrize("failure", [
+    TimeoutError("JWKS timeout"),
+    OSError("JWKS network unavailable"),
+    jwt.PyJWKClientConnectionError("JWKS connection failed"),
+])
+def test_jwks_transport_failure_fails_closed(key, monkeypatch, failure):
+    from fastapi.testclient import TestClient
+
+    from investment_ledger import workos_tokens
+    from investment_ledger.http_api import app, get_tenant_binding
+
+    class OfflineJwksClient:
+        def get_signing_key_from_jwt(self, token):
+            raise failure
+
+    monkeypatch.setattr(workos_tokens, "jwks_client", lambda client_id: OfflineJwksClient())
+    monkeypatch.setenv("WORKOS_TOKEN_ISSUER", claims()["iss"])
+    monkeypatch.setenv("WORKOS_CLIENT_ID", "client_fixture")
+    monkeypatch.delenv("WORKOS_TOKEN_PUBLIC_KEY", raising=False)
+    signed = jwt.encode(claims(), key, algorithm="RS256", headers={"kid": "kid_fixture"})
+
+    # A provider outage must not raise a server exception or grant access.
+    assert workos_tokens.verify_jwks_token(
+        signed, issuer=claims()["iss"], client_id="client_fixture",
+    ) is None
+    app.dependency_overrides[get_tenant_binding] = lambda: {"user_fixture": "00000000-0000-0000-0000-000000000001"}.get
+    try:
+        response = TestClient(app, raise_server_exceptions=True).get(
+            "/v1/session", headers={"Authorization": f"Bearer {signed}"},
+        )
+        assert response.status_code == 401
+        assert response.headers["WWW-Authenticate"] == "Bearer"
+        assert response.headers["Cache-Control"] == "no-store"
+    finally:
+        app.dependency_overrides.pop(get_tenant_binding, None)
