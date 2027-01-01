@@ -25,7 +25,7 @@ python -m pip install -e ".[dev,server]"
 uvicorn investment_ledger.http_api:app --host 127.0.0.1 --port 8000
 ```
 
-Open `/docs` for OpenAPI documentation. `/health`, `/v1/capabilities` and `/v1/session` are the application endpoints. The session endpoint verifies WorkOS access tokens against the configured issuer and client ID, and denies tenant access without a trusted binding. The ordinary server has no membership source; only the disposable test fixture injects synthetic bindings. No live authentication, MFA assurance, database connection, CORS or API deployment is qualified.
+Open `/docs` for OpenAPI documentation. `/health`, `/v1/capabilities` and `/v1/session` are the application endpoints. The session endpoint verifies WorkOS access tokens against the configured issuer and client ID, and denies tenant access without a trusted binding. The ordinary server has no membership source configured. Migration 028 and the read-only PostgreSQL resolver provide explicit issuer/client/subject-to-tenant binding, exercised via dependency injection on disposable PostgreSQL only. No automatic provisioning, live authentication, MFA assurance, operational database connection, CORS or API deployment is qualified.
 
 ## Project guide
 
@@ -37,3 +37,4 @@ Open `/docs` for OpenAPI documentation. `/health`, `/v1/capabilities` and `/v1/s
 Historical documentation and acceptance evidence remain available at the [PR #17 consolidation revision](https://github.com/ajmeireles/thinknew-investments/tree/fd6335fc4a35537f5ddfeefb516748fc5c183fe6/docs). The repository remains public; actual financial records belong in private authorized environments.
 
 This is software for financial records, not investment, tax or legal advice. See [DISCLAIMER.md](DISCLAIMER.md).
+

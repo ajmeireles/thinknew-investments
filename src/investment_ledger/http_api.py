@@ -8,6 +8,7 @@ from collections.abc import Callable
 import os
 from uuid import UUID
 
+from investment_ledger.identity_bindings import TenantBindingUnavailable
 from investment_ledger.workos_tokens import JWKSUnavailableError, verify_access_token, verify_jwks_token
 
 
@@ -43,8 +44,8 @@ class AuthorizedSession(SessionIdentity):
 
 
 def get_tenant_binding() -> Callable[[str], UUID | None]:
-    # No membership source is qualified yet. The disposable acceptance fixture
-    # injects an explicit server-owned mapping; the normal API denies all tenants.
+    # No operational membership source is enabled. Disposable tests inject
+    # the trusted resolver; the normal API denies all tenants.
     return lambda subject: None
 
 
@@ -102,7 +103,11 @@ def session(
     if identity is None or not identity.subject.strip():
         raise HTTPException(status_code=401, detail="Invalid session",
                             headers={"WWW-Authenticate": "Bearer"})
-    tenant = bind(identity.subject)
+    try:
+        tenant = bind(identity.subject)
+    except TenantBindingUnavailable as exc:
+        raise HTTPException(status_code=503, detail="Tenant authorization unavailable") from exc
     if tenant is None:
         raise HTTPException(status_code=403, detail="No authorized tenant")
     return AuthorizedSession(subject=identity.subject, tenant_id=tenant)
+

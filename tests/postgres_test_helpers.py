@@ -53,5 +53,7 @@ def reset_public_schema(connection: Any, database_url: str) -> None:
     """Reset only the explicitly authorized disposable test schema."""
     require_destructive_test_database(database_url)
     require_connected_test_database(connection)
+    connection.execute("DROP SCHEMA IF EXISTS identity CASCADE")
     connection.execute("DROP SCHEMA public CASCADE")
     connection.execute("CREATE SCHEMA public")
+

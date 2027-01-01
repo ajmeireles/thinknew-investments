@@ -4,7 +4,7 @@ import "./styles.css";
 import { checkApi } from "./features/api/status";
 import { Catalogue, instruments } from "./pages/Catalogue";
 import { Overview } from "./pages/Overview";
-import { Account, returningFromAuth } from "./features/auth/Account";
+import { Account, AccountProvider, returningFromAuth, useAccount } from "./features/auth/Account";
 
 type Page = "overview" | "catalogue" | "holdings" | "account";
 type Palette = "default" | "soft" | "bw" | "nano" | "radiant" | "house" | "chiptune";
@@ -14,6 +14,7 @@ const paletteNames: Record<Palette, string> = {
 };
 
 function App() {
+  const account = useAccount();
   const [page, setPage] = useState<Page>(returningFromAuth ? "account" : "overview");
   const [selected, setSelected] = useState<string[]>(() => {
     try { const value: unknown = JSON.parse(localStorage.getItem("thinknew-demo-selection-v1") ?? "[]"); return Array.isArray(value) ? instruments.filter(x => value.includes(x.isin)).map(x => x.isin) : []; } catch { return []; }
@@ -63,13 +64,14 @@ function App() {
           <button className="icon-button" aria-label={theme === "light" ? "Toggle dark mode" : "Toggle light mode"} onClick={() => setTheme(value => value === "light" ? "dark" : "light")}>{theme === "light" ? "☾" : "☀"}</button>
           <button className="icon-button" aria-label="Settings" onClick={() => setMenu(menu === "settings" ? null : "settings")}>⚙</button>
           <button className="icon-button" aria-label="Refresh" disabled={refreshing} onClick={() => void refresh()}>↻</button>
-          <div className="menu-anchor"><button className="profile-button" aria-label="Account" aria-haspopup="menu" aria-expanded={menu === "profile"} onClick={() => { setPage("account"); setMenu(menu === "profile" ? null : "profile"); }}><span className="avatar" aria-hidden="true">◎</span><span>Account</span>⌄</button>{menu === "profile" && <div className="top-menu profile-menu" role="menu"><div className="profile-summary"><strong>Account</strong><small>Development workspace</small></div><button role="menuitem" onClick={() => navigate("account")}>Account access</button></div>}</div>
+          <div className="menu-anchor"><button className="profile-button" aria-label="Account" aria-haspopup="menu" aria-expanded={menu === "profile"} onClick={() => { setPage("account"); setMenu(menu === "profile" ? null : "profile"); }}><span className="avatar" aria-hidden="true">{account.email ? account.email[0].toUpperCase() : "◎"}</span><span className="profile-identity" title={account.email}>{account.email ?? "Account"}</span>⌄</button>{menu === "profile" && <div className="top-menu profile-menu" role="menu"><div className="profile-summary"><strong>{account.email ?? "Account"}</strong><small>{account.status === "authenticated" ? "Signed in · demo identity" : account.status === "loading" ? "Checking session…" : account.status === "expired" ? "Session expired" : "Not signed in"}</small></div><button role="menuitem" onClick={() => navigate("account")}>Account access</button>{(account.status === "authenticated" || account.status === "unsupported") && <button role="menuitem" disabled={account.pending} onClick={() => {setMenu(null); account.signOut?.();}}>Sign out</button>}</div>}</div>
         </div>
       </header>
       {apiStatus && <div className="refresh-status" role="status">{apiStatus}</div>}
-      <div className="content"><div hidden={page !== "account"}><Account /></div>{page !== "account" && <>{storageError && <p role="alert">Local storage unavailable; changes may not survive reload.</p>}{page === "catalogue" ? <Catalogue selected={selected} onToggle={toggle} /> : page === "holdings" ? <section className="panel allocation"><h1>Demo portfolio</h1><p>Selected instruments only. No actual holdings, quantities or valuations.</p><p aria-live="polite">{selected.length} selected</p>{!selected.length && <p>No instruments selected.</p>}{instruments.filter(x => selected.includes(x.isin)).map(x => <div className="allocation-row" key={x.isin}><span>{x.ticker} — {x.name}</span><button className="pill" onClick={() => toggle(x.isin)}>Remove {x.ticker}</button></div>)}<button className="button" onClick={() => navigate("catalogue")}>Browse instruments</button></section> : <Overview />}</>}</div>
+      <div className="content">{page === "account" && <Account />}{page !== "account" && <>{storageError && <p role="alert">Local storage unavailable; changes may not survive reload.</p>}{page === "catalogue" ? <Catalogue selected={selected} onToggle={toggle} /> : page === "holdings" ? <section className="panel allocation"><h1>Demo portfolio</h1><p>Selected instruments only. No actual holdings, quantities or valuations.</p><p aria-live="polite">{selected.length} selected</p>{!selected.length && <p>No instruments selected.</p>}{instruments.filter(x => selected.includes(x.isin)).map(x => <div className="allocation-row" key={x.isin}><span>{x.ticker} — {x.name}</span><button className="pill" onClick={() => toggle(x.isin)}>Remove {x.ticker}</button></div>)}<button className="button" onClick={() => navigate("catalogue")}>Browse instruments</button></section> : <Overview />}</>}</div>
       {menu === "settings" && <div className="settings-drawer" role="dialog" aria-label="Display settings"><div className="drawer-head"><h2>Display settings</h2><button className="icon-button" aria-label="Close settings" onClick={() => setMenu(null)}>×</button></div><p>Personalize this browser-only preview.</p><label>Density<select value={density} onChange={e => setDensity(e.target.value as "comfortable" | "compact")}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label><div className="drawer-actions"><button className="button" onClick={() => { setTheme("light"); setPalette("default"); setDensity("comfortable"); }}>Reset appearance</button><button className="pill" onClick={() => setMenu(null)}>Done</button></div></div>}
     </main>
   </div>;
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(<AccountProvider><App /></AccountProvider>);
+
