@@ -1,6 +1,7 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from decimal import Decimal
 
 import pytest
 
@@ -30,6 +31,13 @@ def test_document_persistence_is_transactional_and_idempotent():
         portfolio_id="portfolio-001",
         source_document_id="document-placeholder",
     )
+
+    records[2]["income_distribution_details"] = {
+        "entitlement_quantity": Decimal("2.123456789"),
+        "distribution_per_unit_amount": Decimal("0.123456789"),
+        "distribution_unit_currency": "USD",
+        "calculation_status": "DOCUMENTARY_CONFIRMED",
+    }
 
     records[4]["financial_event"]["transfer_lineage_id"] = "migration-001"
     records[4]["financial_event"]["transfer_role"] = "TRANSFER_OUT"
@@ -301,6 +309,37 @@ def test_document_persistence_is_transactional_and_idempotent():
             "financial_events": 10,
             "tax_records": 3,
         }
+
+        assert connection.execute(
+            """
+            SELECT e.source_transaction_id, d.entitlement_quantity,
+                   d.distribution_per_unit_amount, d.distribution_unit_currency,
+                   d.calculation_status
+            FROM income_distribution_details d
+            JOIN financial_events e ON e.id = d.financial_event_id
+            """
+        ).fetchall() == [
+            ("dividend-001", Decimal("2.123456789"), Decimal("0.123456789"),
+             "USD", "DOCUMENTARY_CONFIRMED")
+        ]
+        invalid = dict(records[2])
+        invalid["income_distribution_details"] = {
+            **records[2]["income_distribution_details"],
+            "entitlement_quantity": Decimal("-1"),
+        }
+        with pytest.raises(psycopg.errors.CheckViolation):
+            persist_document(
+                connection, tenant_id=str(tenant_id),
+                portfolio_id=str(portfolio_id), source_format="trade_republic_csv",
+                source_filename="invalid.csv", source_content=b"invalid synthetic",
+                records=[invalid],
+            )
+        assert connection.execute(
+            "SELECT count(*) FROM source_documents"
+        ).fetchone() == (1,)
+        assert connection.execute(
+            "SELECT count(*) FROM financial_events"
+        ).fetchone() == (10,)
 
         reversed_result = reverse_document(
             connection,
