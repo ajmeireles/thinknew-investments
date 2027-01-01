@@ -24,6 +24,7 @@ jobs:
         run: |
           ruff check src tests scripts --select F,ARG,PLR,ERA --output-format concise || true
           python -m compileall -q src tests scripts
+          python scripts/audit_module_structure.py
       - name: Test
         run: pytest
 
