@@ -8,7 +8,7 @@ const { chromium } = await import(pathToFileURL(join(process.env.RUNNER_TEMP, "b
 const evidence = join(process.env.RUNNER_TEMP, "frontend-acceptance");
 await mkdir(evidence, {recursive:true});
 const base = "http://127.0.0.1:4174/thinknew-investments/";
-const institutional = "https://thinknew-financial-historical-layout-preview-20270101.fantasticroot65.chatgpt.site/";
+const institutional = base;
 const clientId = "client_TESTONLY123";
 const browser = await chromium.launch({executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined});
 const tokens = JSON.parse(await readFile(join(process.env.RUNNER_TEMP, "synthetic-session-tokens.json"), "utf8"));
@@ -26,7 +26,7 @@ try {
     if (scenario === "unavailable") {
       await page.route("**/v1/session", route => route.fulfill({status:503,headers:{"cache-control":"no-store"},json:{}}));
     }
-    await page.route(institutional, route => route.fulfill({contentType:"text/html",body:"<h1>Institutional homepage fixture</h1>"}));
+    await page.route(institutional, route => {\n      if (logout > 0) return route.fulfill({contentType:"text/html",body:"<h1>Institutional homepage fixture</h1>"});\n      return route.continue();\n    });
     // Every WorkOS request is intercepted: no live user, credentials or provider call.
     await page.route("https://api.workos.com/**", async route => {
       const url = new URL(route.request().url());
