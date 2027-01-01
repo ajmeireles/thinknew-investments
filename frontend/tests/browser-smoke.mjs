@@ -20,9 +20,7 @@ try {
   await page.getByRole("button", {name:"Close menu", exact:true}).click();
   assert.equal(await page.locator("aside.side.collapsed").count(), 1);
   await page.getByRole("button", {name:"Open menu", exact:true}).click();
-  await page.getByRole("button", {name:"Language", exact:true}).click();
-  await page.getByRole("menuitem", {name:"Português", exact:true}).click();
-  await page.getByRole("button", {name:"Language", exact:true}).getByText("Português").waitFor();
+  assert.equal(await page.getByRole("button", {name:"Language", exact:true}).isDisabled(), true);
   await page.getByRole("button", {name:"Change theme", exact:true}).click();
   await page.getByRole("menuitem", {name:"Radiant", exact:true}).click();
   assert.match(await shell.getAttribute("class"), /palette-radiant/);
