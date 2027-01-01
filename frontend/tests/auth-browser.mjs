@@ -113,19 +113,18 @@ try {
       assert.equal(logout,1);
       assert.equal(sessionRequests,2);
     } else if (scenario === "unverified") {
-      await page.getByText("This demo session is not a supported verified personal sign-in.").waitFor();
-      assert.equal(await page.locator(".profile-identity").textContent(),"Account");
+      await page.getByText("Esta sessão não é suportada.",{exact:true}).waitFor();
+      assert.equal(await page.locator(".shell").count(),0);
       assert.equal(sessionRequests,0);
-      await page.getByRole("button",{name:"Sign out",exact:true}).click();
+      await page.getByRole("button",{name:"Terminar sessão",exact:true}).click();
       await page.waitForURL(institutional);
       await page.getByRole("heading",{name:"Institutional homepage fixture"}).waitFor();
-      await page.goto(base);
-      await page.getByRole("heading",{name:"O seu património, finalmente com memória."}).waitFor();
       await page.goto(base+"#/app");
       await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
       assert.equal(logout,1);
     } else {
-      await page.getByText("Sign-in did not complete. Please try again.",{exact:true}).waitFor();
+      await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
+      assert.equal(await page.locator(".shell").count(),0);
       assert.equal(await page.getByText("Signed in as", {exact:false}).count(),0);
       assert.equal(exchange,scenario==="rejected"?1:0);
       assert.equal(authorize,scenario==="unsolicited"?0:1);
@@ -134,7 +133,7 @@ try {
     assert.deepEqual(errors,[]);
     await page.close();
   }
-  await writeFile(join(evidence,"auth-acceptance.md"), `# Account acceptance\n\nRevision: ${process.env.GITHUB_SHA ?? "local"}\n\nPASS: SDK registration and login authorization URLs, S256 PKCE exchange, synthetic identity display, callback cleanup, synthetic institutional logout navigation and history/reload identity clearing, rejection, cancellation, unsolicited callback, no WorkOS tokens stored in localStorage; actual local FastAPI signature verification and synthetic tenant authorization, automatic session verification, navigation without duplicate requests, retry, header identity and logout clearing, unverified identity rejection, unknown tenant denial, API unavailability and invalid signature denial. All WorkOS requests intercepted; no real authentication, MFA, cookie refresh or provider configuration qualified.\n`);
+  await writeFile(join(evidence,"auth-acceptance.md"), `# Account acceptance\n\nRevision: ${process.env.GITHUB_SHA ?? "local"}\n\nPASS: SDK registration and login authorization URLs, S256 PKCE exchange, synthetic identity display, callback cleanup, synthetic institutional logout navigation and anonymous direct-route denial, rejection, cancellation, unsolicited callback, no WorkOS tokens stored in localStorage; actual local FastAPI signature verification and synthetic tenant authorization, automatic session verification, navigation without duplicate requests, retry, header identity and logout clearing, unverified identity rejection, unknown tenant denial, API unavailability and invalid signature denial. All WorkOS requests intercepted; no real authentication, MFA, cookie refresh or provider configuration qualified.\n`);
   console.log("Auth browser acceptance PASS (intercepted WorkOS endpoints only)");
 } finally {
   await browser.close();
