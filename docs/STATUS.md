@@ -39,10 +39,14 @@ Before requesting PO acceptance, each frontend increment must identify user jour
 
 Synthetic selection only: browse, filter, inspect, add and remove known instrument ISINs; persist selections in browser local storage and report write failures. No quantities, actual holdings, valuation or financial calculations. Browser acceptance covers detail, two selections, reload, removal and empty state. Overview remains static; unavailable features remain outside this milestone.
 
+## Account access increment
+
+WorkOS AuthKit hosted identity is the selected staging candidate. The official React SDK is integrated into the synthetic preview behind an explicit public client ID; default and published Pages builds remain unconfigured. CI tests the actual SDK redirect, PKCE callback and logout against intercepted synthetic provider responses; it must not be interpreted as live sign-in or MFA qualification. Details, configuration and security gates: [frontend README](../frontend/README.md). WorkOS account/environment configuration, real provider credentials, actual registration and mandatory MFA, first-party session restoration, authenticated API and identity-to-tenant binding remain unqualified. No Neon or production operation.
+
 ## Next
 
-1. Complete PR #40 acceptance infrastructure qualification and evidence review. Obtain explicit merge and DEV publication authorization.
-2. Prioritize a coherent frontend user journey using synthetic data, with observable acceptance criteria and relevant persistence tests where applicable. Group related implementation, tests and documentation in one PR; avoid technical micro-PRs. No live database or authenticated API integration in this frontend milestone.
+1. Qualify the account access increment with browser evidence, focused security review and explicit merge/DEV authorization.
+2. Configure and qualify WorkOS staging with required MFA and real registration/login after the separate operational gate.
 3. Subsequently qualify the authenticated read-only API and continue interoperability milestone #35, preserving the existing ledger and migrations. Fiscal reporting remains separate.
 
 Tenant isolation (#19), mixed-currency FIFO (#20), Neon qualification (#21) and replayable income/corrections (#18) remain open. No live database or production changes are authorized by this document. GitHub Issues, PRs and Actions retain detailed evidence.
