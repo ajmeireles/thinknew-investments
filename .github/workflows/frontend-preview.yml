@@ -37,6 +37,19 @@ jobs:
         run: npm audit --audit-level=high
       - run: npm test
       - run: npm run build
+      - name: Browser smoke tests
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-test" --no-fund --no-audit playwright@1.56.1
+          npm audit --prefix "$RUNNER_TEMP/browser-test" --audit-level=high
+          "$RUNNER_TEMP/browser-test/node_modules/.bin/playwright" install --with-deps chromium
+          npm run dev -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/frontend-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:4173/thinknew-investments/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/browser-smoke.mjs
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/prototype/investments-frontend'
         uses: actions/upload-pages-artifact@v3
