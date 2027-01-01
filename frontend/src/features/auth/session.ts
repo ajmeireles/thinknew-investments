@@ -10,13 +10,14 @@ export function sessionApiEnabled(flag: string | undefined, origin: string): boo
   }
 }
 
-export async function checkSession(getAccessToken: () => Promise<string>, subject: string): Promise<string> {
+export async function checkSession(getAccessToken: () => Promise<string>, subject: string, signal?: AbortSignal): Promise<string> {
   try {
     const token = await getAccessToken();
+    if (signal?.aborted || !token) return "Session verification unavailable.";
     const response = await fetch("/v1/session", {
       headers: { Authorization: `Bearer ${token}` },
       credentials: "omit", redirect: "error", cache: "no-store",
-      signal: AbortSignal.timeout(5000),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(5000)]) : AbortSignal.timeout(5000),
     });
     if (response.status === 401) return "API rejected the session.";
     if (response.status === 403) return "No authorized tenant for this session.";
@@ -32,3 +33,4 @@ export async function checkSession(getAccessToken: () => Promise<string>, subjec
     return "Session verification unavailable.";
   }
 }
+

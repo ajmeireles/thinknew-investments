@@ -42,3 +42,11 @@ test("session contract rejects mismatches, failures and redirects", async t => {
   assert.equal(await checkSession(async () => "synthetic", "user_test"),
     "Session verification unavailable.");
 });
+
+
+test("cancelled token acquisition does not send an API request", async t => {
+  const controller = new AbortController();
+  const fetch = t.mock.method(globalThis, "fetch", async () => { throw new Error("unexpected"); });
+  await checkSession(async () => {controller.abort(); return "synthetic";}, "user_test", controller.signal);
+  assert.equal(fetch.mock.callCount(), 0);
+});
