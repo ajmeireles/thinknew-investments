@@ -56,7 +56,7 @@ try {
       } else if (url.pathname === "/user_management/sessions/logout") {
         logout++;
         assert.equal(url.searchParams.get("session_id"), "session_test");
-        assert.equal(url.searchParams.get("return_to"), base);
+        assert.equal(url.searchParams.get("return_to"), "https://thinknew-financial-historical-layout-preview-20270101.fantasticroot65.chatgpt.site/");
         await route.fulfill({status:302,headers:{location:base}});
       } else {
         await route.abort();
