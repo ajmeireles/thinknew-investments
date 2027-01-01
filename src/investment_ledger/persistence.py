@@ -82,13 +82,13 @@ def _validate_correction_snapshot(value):
     if isinstance(value, dict):
         for key, item in value.items():
             if not isinstance(key, str):
-                raise ValueError("Correction snapshot keys must be strings")
+                raise TypeError("Correction snapshot keys must be strings")
             _validate_correction_snapshot(item)
     elif isinstance(value, list):
         for item in value:
             _validate_correction_snapshot(item)
     elif isinstance(value, float):
-        raise ValueError("Correction snapshots must not contain floats")
+        raise TypeError("Correction snapshots must not contain floats")
 
 
 def _persist_requested_correction(connection, event_id, correction):
