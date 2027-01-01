@@ -6,6 +6,10 @@ Portugal first, global-ready without speculative implementation. Trade Republic 
 
 Source evidence → adapter/staging → canonical facts → reconciliation → calculations → reports. External adapters are optional and cannot redefine source facts or tax evidence.
 
+## Product development direction
+
+Frontend React and FastAPI are the primary product priorities (PO direction, 2027-01-01). Evolve supporting layers incrementally when required by concrete user journeys, preserving canonical contracts, security and qualification gates. Stock Events integration is suspended until explicit contrary PO instruction; existing implementation and evidence are retained. See [current priorities](STATUS.md#current-product-priorities-po-direction-2027-01-01).
+
 ## Presentation boundary
 
 The independent React/TypeScript/Vite frontend is a synthetic-only DEV preview. GitHub Pages publication is authorized for the preview branch and main after separately authorized integration ([PO approval](https://github.com/ajmeireles/thinknew-investments/pull/36#issuecomment-8279213651)). No real portfolio data, credentials or private database connection may be published. A future authenticated read-only FastAPI/OpenAPI layer will expose canonical facts and derived results without moving financial calculations into the browser. The API is not implemented by this consolidation.
