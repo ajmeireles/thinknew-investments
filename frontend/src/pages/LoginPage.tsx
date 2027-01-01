@@ -31,13 +31,14 @@ export function LoginPage() {
           <a className="tn-submit" href="#/app">Abrir plataforma</a>
           <button className="tn-create" disabled={account.pending} onClick={account.signOut}>Terminar sessão</button>
         </div> : <>
+          {account.status === "loading" && <p role="status">A verificar a sessão…</p>}
           <p className="tn-login-info">O acesso, os métodos de autenticação e a recuperação da palavra-passe são geridos na página segura WorkOS.</p>
-          <button className="tn-submit" type="button" disabled={account.pending || account.status === "unconfigured" || account.status === "loading" || account.status === "unsupported"} onClick={account.signIn}>Iniciar sessão</button>
+          <button className="tn-submit" type="button" disabled={account.pending || account.status === "unconfigured" || account.status === "loading" || account.status === "unsupported" || account.status === "expired"} onClick={account.signIn}>Iniciar sessão</button>
           {account.status === "unsupported" && <><p role="alert">Esta sessão não é suportada.</p><button disabled={account.pending} onClick={account.signOut}>Terminar sessão</button></>}
           {account.status === "expired" && <p role="alert">A sessão expirou. Recarrega a página antes de iniciar sessão.</p>}
           {account.status === "unconfigured" && <p className="tn-login-info">O acesso seguro será ativado quando o ambiente de autenticação DEV for configurado.</p>}
-          {account.error && <p className="tn-login-error" role="alert">Não foi possível concluir o acesso. Tenta novamente.</p>}
-          <p className="tn-create">Novo na ThinkNew Financial? <button type="button" onClick={account.signUp} disabled={account.pending || account.status === "unconfigured" || account.status === "loading" || account.status === "unsupported"}>Criar uma conta</button></p>
+          {account.error && <p className="tn-login-error" role="alert">Não foi possível concluir a operação. Recarrega a página antes de tentar novamente.</p>}
+          <p className="tn-create">Novo na ThinkNew Financial? <button type="button" onClick={account.signUp} disabled={account.pending || account.status === "unconfigured" || account.status === "loading" || account.status === "unsupported" || account.status === "expired"}>Criar uma conta</button></p>
         </>}
       </main>
     </section>
