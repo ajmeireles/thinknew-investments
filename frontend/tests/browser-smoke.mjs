@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 
 const { chromium } = await import(pathToFileURL(join(process.env.RUNNER_TEMP, "browser-test/node_modules/playwright/index.mjs")).href);
+const evidence = join(process.env.RUNNER_TEMP, "frontend-acceptance");
+await mkdir(evidence, {recursive:true});
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
@@ -10,10 +13,14 @@ try {
   page.on("pageerror", error => errors.push(error.message));
   await page.goto("http://127.0.0.1:4173/thinknew-investments/");
   await page.getByRole("heading", { name: "Investment overview" }).waitFor();
+  assert.equal(await page.getByRole("button", {name:"Import Trade Republic CSV"}).isDisabled(), true);
+  await page.getByText("Synthetic demonstration — no real portfolio data").waitFor();
+  await page.screenshot({path:join(evidence,"01-overview.png"),fullPage:true});
   await page.getByRole("link", { name: "Instruments", exact: true }).click();
   await page.getByRole("heading", { name: "Instrument catalogue" }).waitFor();
   const search = page.getByRole("searchbox");
   assert.equal(await page.locator("tbody tr").count(), 6);
+  await page.screenshot({path:join(evidence,"02-catalogue.png"),fullPage:true});
   for (const query of ["FTWD", "ie0000qlh0g6", "Invesco"]) {
     await search.fill(query);
     await page.getByText("1 of 6", { exact: true }).waitFor();
@@ -24,8 +31,10 @@ try {
   await search.fill("J.P. Morgan");
   await page.getByText("3 of 6", { exact: true }).waitFor();
   assert.equal(await page.locator("tbody tr").count(), 3);
+  await page.screenshot({path:join(evidence,"03-filtered.png"),fullPage:true});
   await search.fill("no-match");
   await page.getByText("No matching instruments.").waitFor();
+  await page.screenshot({path:join(evidence,"04-empty.png"),fullPage:true});
   await search.fill("");
   await page.getByText("6 of 6", { exact: true }).waitFor();
   for (const [ticker, charges, policy] of [["FTWD","0.15%","Quarterly"],["JGPI","0.35%","Monthly"],["JEIP","0.35%","Monthly"],["JEQP","0.35%","Monthly"],["VGWD","0.29%","Quarterly"],["FGEQ","0.40%","Quarterly"]]) {
@@ -39,7 +48,9 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("link", { name: "Overview", exact: true }).click();
   await page.getByRole("heading", { name: "Investment overview" }).waitFor();
+  await page.screenshot({path:join(evidence,"05-mobile.png"),fullPage:true});
   assert.deepEqual(errors, []);
+  await writeFile(join(evidence,"acceptance.md"), `# Frontend acceptance evidence\n\nRevision: ${process.env.GITHUB_SHA ?? "local"}\n\nPASS: navigation, catalogue filtering, empty state, reset, six metadata records, mobile navigation, no uncaught errors.\n\nNOT FUNCTIONAL: overview metrics, chart, allocation and transactions are static synthetic fixtures; CSV import is disabled. No persistence, authenticated API or live financial calculations tested.\n\nScreenshots are evidence for review, not automated visual approval.\n`);
   console.log("Browser smoke PASS: overview, catalogue, search, empty state, mobile navigation, no uncaught page errors.");
 } finally {
   await browser.close();

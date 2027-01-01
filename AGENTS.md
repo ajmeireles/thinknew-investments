@@ -2,7 +2,9 @@
 
 Read [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/STATUS.md](docs/STATUS.md); recover current Git revision, any open PR, CI and the relevant issue. GitHub is authoritative project knowledge; Neon is private persistent development data and original documents are source evidence. Chat is coordination context only.
 
-- Make the smallest tested change satisfying a concrete requirement; use a short branch from main and one standalone PR.
+- Use the smallest coherent, independently testable and useful functional increment as the PR boundary, not the smallest technical edit. Start a scoped branch from main; group related implementation, tests, documentation and acceptance evidence in one PR. Keep commits incremental and reviewable. Separate urgent fixes, unrelated work and changes requiring distinct security or operational approvals.
+- Define observable user outcomes and acceptance criteria before implementation. Continue authorized work across checkpoints without requesting routine PO confirmation; request decisions only for material product ambiguity, blockers or explicit approval gates. Batch related changes before remote CI where practical; never bypass required checks or exact-revision validation. Avoid unnecessary PRs, CI runs and DEV releases.
+- For frontend delivery, distinguish interactive capabilities from static fixtures and unavailable features. Test complete changed user journeys with synthetic data, including relevant negative cases; review revision-linked evidence and verify the authorized deployed version before presenting it to the PO. A passing build alone is not functional acceptance.
 - Preserve immutable source evidence, exact Decimal values, tenant boundaries and provider-neutral canonical facts. Separate normalization, calculations and presentation.
 - Never commit credentials, private financial data or unredacted source documents. Use synthetic fixtures.
 - Do not invent accounting, tax, analytical or reporting interpretations. Investigate alternatives, record evidence and limitations, obtain explicit PO approval before implementation; leave source facts unchanged.

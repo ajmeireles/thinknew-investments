@@ -31,9 +31,14 @@ Static public reference metadata only; not holdings, prices or authenticated API
 
 The PO authorized displaying available charges and distribution policies without waiting for perfect freshness. All six values are provisional until exact issuer documents and document dates are recorded. Issuer landing pages are navigation aids, not documentary proof. Review date is the catalogue review date, not the document effective date. Maintain each record in frontend/src/pages/Catalogue.tsx through a reviewed PR: compare the exact share-class ISIN against issuer documents, record the document URL and effective date, update the value and qualification together, and adjust browser expectations. Review when an issuer announces changes or before relying on the values. No automated refresh, live pricing or actual dividend calculation is implemented. Portfolio data remains synthetic.
 
+## Frontend acceptance gate (PR #40)
+
+Before requesting PO acceptance, each frontend increment must identify user journeys, expected observable results, synthetic fixtures, unavailable capabilities and limitations. Exercise changed journeys in Chromium against the built application; include negative and reset paths where applicable. Retain revision-linked screenshots and acceptance report in the frontend-acceptance Actions artifact (seven-day retention). Review the evidence before requesting merge authorization. After authorized DEV deployment, verify the deployed application and record the result before delivery. A successful build, screenshot capture or deployment alone does not establish functional or visual acceptance. Missing evidence or failed required checks blocks delivery; unavailable capabilities must not be presented as working. The current overview is static and CSV import is disabled. Catalogue search is interactive. No persistence or live financial calculations are qualified. This increment automates local browser evidence only; visual review and deployed-site verification remain separate steps.
+
 ## Next
 
-1. Qualify instrument catalogue and authenticated read-only API; preserve existing ledger and migrations.
-2. Continue interoperability milestone #35. Fiscal reporting is a separate backlog item, not the immediate product objective.
+1. Complete PR #40 acceptance infrastructure qualification and evidence review. Obtain explicit merge and DEV publication authorization.
+2. Prioritize a coherent frontend user journey using synthetic data, with observable acceptance criteria and relevant persistence tests where applicable. Group related implementation, tests and documentation in one PR; avoid technical micro-PRs. No live database or authenticated API integration in this frontend milestone.
+3. Subsequently qualify the authenticated read-only API and continue interoperability milestone #35, preserving the existing ledger and migrations. Fiscal reporting remains separate.
 
 Tenant isolation (#19), mixed-currency FIFO (#20), Neon qualification (#21) and replayable income/corrections (#18) remain open. No live database or production changes are authorized by this document. GitHub Issues, PRs and Actions retain detailed evidence.
