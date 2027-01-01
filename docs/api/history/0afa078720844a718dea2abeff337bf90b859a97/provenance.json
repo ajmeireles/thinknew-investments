@@ -1,0 +1,24 @@
+{
+  "revision": "0afa078720844a718dea2abeff337bf90b859a97",
+  "run_id": 53186854912,
+  "job_id": 164702988780,
+  "python": "3.12.16",
+  "dependencies": [
+    "annotated-doc==0.0.7",
+    "annotated-types==0.9.0",
+    "anyio==4.17.0",
+    "cffi==2.1.1",
+    "cryptography==51.0.1",
+    "fastapi==0.170.9",
+    "idna==3.22",
+    "opentelemetry-api==1.46.2",
+    "pycparser==3.13",
+    "pydantic==2.14.4",
+    "pydantic_core==2.50.5",
+    "PyJWT==2.15.1",
+    "starlette==1.11.2",
+    "typing-inspection==0.4.5",
+    "typing_extensions==4.16.0"
+  ],
+  "qualification": "Reconstructed with dependencies resolved on 2027-01-01; not original runtime evidence."
+}
