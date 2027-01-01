@@ -464,6 +464,21 @@ def test_document_persistence_is_transactional_and_idempotent():
         )
         assert independent["event_count"] == 1
 
+        with pytest.raises(RuntimeError, match="active overlapping evidence"):
+            reverse_document(
+                connection, source_document_id=first["source_document_id"],
+                reason="Unsafe reversal",
+            )
+        reverse_document(
+            connection, source_document_id=overlap["source_document_id"],
+            reason="Test cleanup",
+        )
+        for result in sorted(mixed_results, key=lambda item: item["event_count"]):
+            reverse_document(
+                connection, source_document_id=result["source_document_id"],
+                reason="Test cleanup",
+            )
+
         reversed_result = reverse_document(
             connection,
             source_document_id=first["source_document_id"],
@@ -490,7 +505,7 @@ def test_document_persistence_is_transactional_and_idempotent():
         ).fetchone() == ("REVERSED",)
         assert connection.execute(
             "SELECT count(*) FROM financial_events WHERE status = 'VOIDED'"
-        ).fetchone() == (10,)
+        ).fetchone() == (11,)
 
         concurrent_content = source_content + b"\n\n"
 
