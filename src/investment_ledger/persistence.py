@@ -72,6 +72,56 @@ def _validate_service_period(connection, portfolio_id, period_id):
         raise ValueError("service period does not belong to the requested portfolio")
 
 
+def _correction_json(value):
+    if isinstance(value, Decimal) and value.is_finite():
+        return str(value)
+    raise ValueError("Unsupported correction snapshot value")
+
+
+def _validate_correction_snapshot(value):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise ValueError("Correction snapshot keys must be strings")
+            _validate_correction_snapshot(item)
+    elif isinstance(value, list):
+        for item in value:
+            _validate_correction_snapshot(item)
+    elif isinstance(value, float):
+        raise ValueError("Correction snapshots must not contain floats")
+
+
+def _persist_requested_correction(connection, event_id, correction):
+    if correction.get("status", "REQUESTED") != "REQUESTED":
+        raise ValueError("Only requested corrections are supported")
+    if any(correction.get(key) is not None for key in (
+        "evidence_source_document_id", "applied_at", "applied_by", "requested_at"
+    )):
+        raise ValueError("External evidence or supplied lifecycle metadata is not supported")
+    for key in ("requested_by", "reason"):
+        if not isinstance(correction.get(key), str) or not correction[key].strip():
+            raise ValueError("Correction operator and reason are required")
+    snapshots = []
+    for key in ("original_snapshot", "corrected_snapshot"):
+        snapshot = correction[key]
+        if not isinstance(snapshot, dict) or not snapshot:
+            raise ValueError("Correction snapshots must be nonempty objects")
+        _validate_correction_snapshot(snapshot)
+        snapshots.append(json.dumps(snapshot, default=_correction_json, allow_nan=False))
+    connection.execute(
+        """
+        INSERT INTO financial_event_corrections
+            (financial_event_id, correction_kind, requested_by, reason,
+             original_snapshot, corrected_snapshot, status)
+        VALUES (%s, %s, %s, %s, %s, %s, 'REQUESTED')
+        """,
+        (
+            event_id, correction["correction_kind"], correction["requested_by"],
+            correction["reason"], *snapshots,
+        ),
+    )
+
+
 def persist_document(
     connection: Any,
     *,
@@ -297,6 +347,9 @@ def persist_document(
                     connection, financial_event_id, event_data,
                     record["income_distribution_details"],
                 )
+
+            for correction in record.get("corrections", []):
+                _persist_requested_correction(connection, financial_event_id, correction)
 
             for tax_data in record.get("tax_records", []):
                 connection.execute(

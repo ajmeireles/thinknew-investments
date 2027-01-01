@@ -39,6 +39,14 @@ def test_document_persistence_is_transactional_and_idempotent():
         "calculation_status": "DOCUMENTARY_CONFIRMED",
     }
 
+    records[2]["corrections"] = [{
+        "correction_kind": "MANUAL_CORRECTION",
+        "requested_by": "synthetic-operator",
+        "reason": "Synthetic correction request",
+        "original_snapshot": {"net_amount": Decimal("7.14")},
+        "corrected_snapshot": {"net_amount": Decimal("7.123456789")},
+    }]
+
     records[4]["financial_event"]["transfer_lineage_id"] = "migration-001"
     records[4]["financial_event"]["transfer_role"] = "TRANSFER_OUT"
     records[5]["financial_event"]["transfer_lineage_id"] = "migration-001"
@@ -289,6 +297,30 @@ def test_document_persistence_is_transactional_and_idempotent():
                 source_format="trade_republic_csv", source_filename=None,
                 source_content=b"invalid period", records=[invalid_period],
             )
+        assert connection.execute(
+            """
+            SELECT c.status, c.original_snapshot, c.corrected_snapshot,
+                   c.applied_at, c.applied_by, e.net_amount
+            FROM financial_event_corrections c
+            JOIN financial_events e ON e.id = c.financial_event_id
+            """
+        ).fetchall() == [
+            ("REQUESTED", {"net_amount": "7.14"}, {"net_amount": "7.123456789"},
+             None, None, Decimal("7.14"))
+        ]
+        invalid_correction = dict(records[2])
+        invalid_correction["corrections"] = [
+            {**records[2]["corrections"][0], "status": "APPLIED"}
+        ]
+        with pytest.raises(ValueError, match="Only requested corrections"):
+            persist_document(
+                connection, tenant_id=str(tenant_id), portfolio_id=str(portfolio_id),
+                source_format="trade_republic_csv", source_filename=None,
+                source_content=b"invalid correction", records=[invalid_correction],
+            )
+        assert connection.execute(
+            "SELECT count(*) FROM financial_event_corrections"
+        ).fetchone() == (1,)
         assert first["inserted"] is True
         assert first["event_count"] == 10
         assert second["inserted"] is False
