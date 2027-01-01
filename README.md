@@ -2,7 +2,7 @@
 
 An auditable, provider-neutral investment ledger for multiple brokers, portfolios and tenants. Start small: import and reconcile original broker records, maintain a provider-neutral ledger, and enable validated interoperability with external portfolio applications. The product direction includes an instrument catalogue and an independent portfolio frontend backed by a read-only API. Portugal is the initial market, not the limit of the architecture.
 
-The repository already includes normalized imports, PostgreSQL persistence, tenant isolation, custody-transfer lineage and deterministic FIFO BUY/SELL snapshots. Income/correction persistence, tenant isolation qualification, fiscal qualification and operational readiness remain incomplete. The React development preview uses synthetic fixtures; an authenticated HTTP API is not yet implemented.
+The repository already includes normalized imports, PostgreSQL persistence, tenant isolation, custody-transfer lineage and deterministic FIFO BUY/SELL snapshots. Income/correction persistence, tenant isolation qualification, fiscal qualification and operational readiness remain incomplete. The React development preview uses synthetic fixtures; a minimal FastAPI HTTP foundation exposes health and capabilities only; authenticated data access is not yet implemented.
 
 ## Run locally
 
@@ -15,6 +15,17 @@ pytest
 ```
 
 The regular suite skips PostgreSQL-only tests without a disposable test database. GitHub Actions runs the complete suite against isolated PostgreSQL with zero skips. Never point destructive tests at Neon or any real database. Never commit credentials, private statements or personal financial data.
+
+## HTTP foundation
+
+Run locally with synthetic/no private data:
+
+```sh
+python -m pip install -e ".[dev,server]"
+uvicorn investment_ledger.http_api:app --host 127.0.0.1 --port 8000
+```
+
+Open `/docs` for OpenAPI documentation. `/health` and `/v1/capabilities` are the only application endpoints. No authentication, database connection, CORS or deployment is qualified.
 
 ## Project guide
 

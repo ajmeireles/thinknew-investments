@@ -12,7 +12,7 @@ Frontend React and FastAPI are the primary product priorities (PO direction, 202
 
 ## Presentation boundary
 
-The independent React/TypeScript/Vite frontend is a synthetic-only DEV preview. GitHub Pages publication is authorized for the preview branch and main after separately authorized integration ([PO approval](https://github.com/ajmeireles/thinknew-investments/pull/36#issuecomment-8279213651)). No real portfolio data, credentials or private database connection may be published. A future authenticated read-only FastAPI/OpenAPI layer will expose canonical facts and derived results without moving financial calculations into the browser. The API is not implemented by this consolidation.
+The independent React/TypeScript/Vite frontend is a synthetic-only DEV preview. GitHub Pages publication is authorized for the preview branch and main after separately authorized integration ([PO approval](https://github.com/ajmeireles/thinknew-investments/pull/36#issuecomment-8279213651)). No real portfolio data, credentials or private database connection may be published. A future authenticated read-only FastAPI/OpenAPI layer will expose canonical facts and derived results without moving financial calculations into the browser. The HTTP foundation is implemented in `investment_ledger.http_api`, separate from the transport-neutral ingestion adapter. It exposes health and capabilities only, with no private data or database access. Authentication and frontend integration remain unqualified.
 
 ## Canonical model
 

@@ -53,3 +53,7 @@ Frontend React and FastAPI are the primary development priorities. Deliver coher
 - Stock Events integration is suspended until explicit contrary PO instruction: no further investigation, implementation, testing or synchronization targeting that integration. Defer the external interoperability objective in issue #35; retain existing work.
 
 Tenant isolation (#19), mixed-currency FIFO (#20), Neon qualification (#21) and replayable income/corrections (#18) remain open. No live database or production changes are authorized by this document. GitHub Issues, PRs and Actions retain detailed evidence.
+
+## HTTP foundation increment
+
+FastAPI health and capability contracts with OpenAPI and negative tests; no private routes, database access, authentication, CORS or deployment. Next qualify identity and frontend integration against the HTTP contract. CI evidence belongs to the implementation PR.
