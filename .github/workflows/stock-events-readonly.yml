@@ -16,9 +16,12 @@ jobs:
         run: |
           set +x
           test -n "$NEON_DATABASE_URL" || { echo "Secret unavailable"; exit 1; }
-          if psql "$NEON_DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM financial_events" >/dev/null 2>&1; then
+          if ! command -v psql >/dev/null; then echo "PostgreSQL client missing"; exit 1; fi
+          err=$(mktemp)
+          if psql "$NEON_DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM financial_events" >/dev/null 2>"$err"; then
             echo "Neon read-only connectivity PASS"
           else
-            echo "Neon connectivity or table access FAIL; details withheld"
+            if grep -qi "password authentication failed" "$err"; then echo "Authentication failed"; elif grep -qi "permission denied" "$err"; then echo "Table permission denied"; elif grep -qi "does not exist" "$err"; then echo "Database object missing"; elif grep -qi "could not translate host" "$err"; then echo "DNS failure"; elif grep -qi "invalid" "$err"; then echo "Invalid connection configuration"; else echo "Other connection failure"; fi
+            rm -f "$err"
             exit 1
           fi
