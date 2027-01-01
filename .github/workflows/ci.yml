@@ -62,7 +62,16 @@ jobs:
             git show "$BASE_SHA:docs/api/openapi.json" > "$RUNNER_TEMP/base-openapi.json"
             python scripts/check_api_compatibility.py "$RUNNER_TEMP/base-openapi.json" docs/api/openapi.json
           else
-            echo "Initial tracked contract baseline; historical comparison requires review."
+            # The first snapshot is allowed ONLY against the reviewed PR #50 baseline.
+            if [ "$BASE_SHA" != "1f357c43b79d494894734d9bb7a9ef4fe94d4715" ]; then
+              echo "::error::Tracked API snapshot missing from unexpected base $BASE_SHA."
+              exit 1
+            fi
+            if ! git cat-file -e "$BASE_SHA:src/investment_ledger/http_api.py" 2>/dev/null; then
+              echo "::error::Initial baseline has no FastAPI source."
+              exit 1
+            fi
+            echo "::notice::Initial OpenAPI snapshot bootstrap against explicit PR #50 baseline; reviewer acceptance required."
           fi
       - uses: actions/upload-artifact@v4
         with:

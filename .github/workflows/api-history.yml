@@ -1,8 +1,6 @@
 name: Reconstruct historical API contracts
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/api-history.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

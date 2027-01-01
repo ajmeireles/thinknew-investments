@@ -14,6 +14,9 @@ def structural(value):
 def findings(old, new):
     issues = []
     for path, methods in old.get("paths", {}).items():
+        current_path = new.get("paths", {}).get(path, {})
+        if any(method in METHODS for method in methods) and structural(methods.get("parameters", [])) != structural(current_path.get("parameters", [])):
+            issues.append(f"Changed path-level parameters: {path}")
         for method, operation in methods.items():
             if method not in METHODS:
                 continue
