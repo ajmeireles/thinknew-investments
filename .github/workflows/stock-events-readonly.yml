@@ -33,6 +33,10 @@ jobs:
                       print("PUBLIC",url,res.status,len(s))
                       if url==base:
                           Parser().feed(s)
+                          import re
+                          print("HTML prefix",s[:1500])
+                          for m in re.finditer(r"(?i)openapi|swagger|scalar|redoc|iframe|sharemode|plmethod|api-reference",s):
+                              print("REFERENCE",s[max(0,m.start()-120):m.end()+180])
                           for line in []:
                               if any(k in line.lower() for k in ("openapi","swagger","scalar","redoc")):
                                   print(line[:2000])
