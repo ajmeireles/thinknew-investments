@@ -14,9 +14,16 @@ try {
   await page.getByRole("heading", { name: "Instrument catalogue" }).waitFor();
   const search = page.getByRole("searchbox");
   assert.equal(await page.locator("tbody tr").count(), 6);
-  await search.fill("DEMO-2");
-  await page.getByText("1 of 6", { exact: true }).waitFor();
-  assert.equal(await page.locator("tbody tr").count(), 1);
+  for (const query of ["FTWD", "ie0000qlh0g6", "Invesco"]) {
+    await search.fill(query);
+    await page.getByText("1 of 6", { exact: true }).waitFor();
+    assert.equal(await page.locator("tbody tr").count(), 1);
+    await page.getByRole("cell", { name: "FTWD", exact: true }).waitFor();
+    assert.match(await page.getByRole("link", { name: "Deutsche Börse" }).getAttribute("href"), /^https:\/\/live\.deutsche-boerse\.com\//);
+  }
+  await search.fill("J.P. Morgan");
+  await page.getByText("3 of 6", { exact: true }).waitFor();
+  assert.equal(await page.locator("tbody tr").count(), 3);
   await search.fill("no-match");
   await page.getByText("No matching instruments.").waitFor();
   await search.fill("");

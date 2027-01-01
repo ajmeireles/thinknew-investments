@@ -12,6 +12,21 @@
 
 React supersedes the static preview. Preserve the Python structure. Static diagnostics are advisory, limited to src, include type-only imports and package edges, and do not establish runtime reachability or semantic duplication; path enumeration may scale poorly. Remaining reservations: action SHA and Node patch pinning, browser downloads, historical branch cleanup (separate approval), and Pages environment policy review before non-synthetic publication. Restrict the maintained Pages workflow to main; historical branch workflow and environment rule must also be retired separately to fully prevent prototype publication.
 
+## Catalogue increment (draft PR #38)
+
+Public listing identity reviewed on 2027-01-01 against Deutsche Börse instrument pages (ticker, ISIN, EUR trading currency and Xetra trading context):
+
+| Ticker | ISIN | Evidence |
+| --- | --- | --- |
+| FTWD | IE0000QLH0G6 | [Listing](https://live.deutsche-boerse.com/en/etf/invesco-ftse-all-world-ucits-etf-dist?mic=XETR) |
+| JGPI | IE0003UVYC20 | [Listing](https://live.deutsche-boerse.com/en/etf/jpm-global-equity-premium-income-active-ucits-etf-usd-dist?currency=EUR) |
+| JEIP | IE000U5MJOZ6 | [Listing](https://live.deutsche-boerse.com/en/etf/jpm-us-equity-premium-income-active-ucits-etf-usd-dist) |
+| JEQP | IE000U9J8HX9 | [Listing](https://live.deutsche-boerse.com/en/etf/jpm-nasdaq-equity-premium-income-active-ucits-etf-usd-dist?mic=XETR) |
+| VGWD | IE00B8GKDB10 | [Listing](https://live.deutsche-boerse.com/en/etf/vanguard-ftse-all-world-high-dividend-yield-ucits-etf?mic=XETR) |
+| FGEQ | IE00BYXVGZ48 | [Listing](https://live.deutsche-boerse.com/en/etf/fidelity-global-quality-income-ucits-etf-inc-usd?mic=XETR) |
+
+Static public reference metadata only; not holdings, prices or authenticated API data. TER and distribution frequency remain unverified in the catalogue. Browser tests check search and source-link domain, not external navigation. [Backend CI](https://github.com/ajmeireles/thinknew-investments/actions/runs/53130085554) and [frontend CI](https://github.com/ajmeireles/thinknew-investments/actions/runs/53130085319) passed at `5140106460d4e105dbdf1d1808d7b60237f4a67f`. Publication of public reference metadata requires explicit PO approval; portfolio examples remain synthetic. No merge or deployment performed.
+
 ## Next
 
 1. Qualify instrument catalogue and authenticated read-only API; preserve existing ledger and migrations.
