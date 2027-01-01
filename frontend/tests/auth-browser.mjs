@@ -107,12 +107,17 @@ try {
       await page.waitForURL(institutional);
       await page.getByRole("heading",{name:"Institutional homepage fixture"}).waitFor();
       await page.goBack({waitUntil:"domcontentloaded"});
+      if (new URL(page.url()).origin === new URL(base).origin) {
+        await page.getByRole("button",{name:"Iniciar sessão",exact:true}).filter({visible:true}).waitFor();
+        assert.equal(await page.locator(".shell").count(),0);
+      }
       await page.goto(base);
       await page.getByRole("heading",{name:"O seu património, finalmente com memória."}).waitFor();
       await page.goto(base+"#/app");
       await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
       await page.reload();
       await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
+      await page.locator("button:enabled").filter({hasText:/^Iniciar sessão$/}).waitFor();
       assert.equal(await page.locator(".shell").count(),0);
       assert.equal(logout,1);
       assert.equal(sessionRequests,2);
@@ -127,6 +132,7 @@ try {
       await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
       await page.reload();
       await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
+      await page.locator("button:enabled").filter({hasText:/^Iniciar sessão$/}).waitFor();
       assert.equal(await page.locator(".shell").count(),0);
       assert.equal(logout,1);
     } else {
