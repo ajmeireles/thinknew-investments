@@ -12,6 +12,18 @@ try {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   const baseUrl = "http://127.0.0.1:4173/thinknew-investments/";
+  for (const width of [320,375,390,768,1024,1440]) {
+    await page.setViewportSize({width,height:900});
+    await page.goto(baseUrl);
+    await page.getByRole("heading",{name:"O seu património, finalmente com memória."}).waitFor();
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1), "Homepage overflow at "+width);
+    await page.screenshot({path:join(evidence,"home-"+width+".png"),fullPage:true});
+    await page.getByRole("link",{name:"Entrar",exact:true}).click();
+    await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1), "Login overflow at "+width);
+    await page.screenshot({path:join(evidence,"login-"+width+".png"),fullPage:true});
+  }
+  await page.setViewportSize({width:1440,height:900});
   await page.goto(baseUrl);
   await page.getByRole("heading", { name: "O seu património, finalmente com memória." }).waitFor();
   await page.getByText("Global Wealth Management Platform", { exact: true }).first().waitFor();
@@ -23,6 +35,9 @@ try {
   await page.getByRole("heading", { name: /Investment overview|Bem-vindo de volta/ }).waitFor();
   if (await page.getByRole("heading", { name: "Bem-vindo de volta" }).count()) {
     await page.screenshot({path:join(evidence,"01-auth-gate.png"),fullPage:true});
+    assert.equal(await page.locator(".shell").count(),0);
+    assert.deepEqual(errors,[]);
+    await writeFile(join(evidence,"acceptance.md"), `Revision: ${process.env.GITHUB_SHA ?? "local"}\nPASS: homepage/login overflow checks at six widths; anonymous application gate. Dashboard NOT TESTED in this build.\n`);
     console.log("Browser smoke PASS: institutional route and configured anonymous application gate.");
   } else {
   await page.getByRole("heading", { name: "Investment overview" }).waitFor();
