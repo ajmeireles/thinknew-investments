@@ -1,87 +1,51 @@
 # Architecture
 
-## Objective
+## Scope and boundaries
 
-Create an auditable investment ledger that can ingest different broker formats into one canonical model without losing the original evidence.
+Portugal first, global-ready without speculative implementation. Trade Republic is the initial adapter; the ledger is independent of brokers, external applications, database vendors and jurisdictions. Preserve the existing multi-tenant and multi-portfolio foundations.
 
-## Layers
+Source evidence → adapter/staging → canonical facts → reconciliation → calculations → reports. External adapters are optional and cannot redefine source facts or tax evidence.
 
-1. Source evidence: original CSV, XLSX, PDF, screenshot, API response, checksum, and import metadata.
-2. Staging: parsed source rows and source-specific classifications.
-3. Canonical ledger: broker-independent accounts, instruments, events, cash, taxes, and links to evidence.
-4. Derived calculations: positions, FIFO lots, realized/unrealized P/L, dividend summaries, tax projections, and reconciliations.
-5. Integrations: Stock Events and other read/write destinations.
+## Canonical model
 
-## Core rule
+- Tenant isolates technical access; tax subject represents a person or entity; tax residency/profile is time-bounded. Broker and financial account are distinct from portfolio, which is a logical investment view. New portfolios require tenant-consistent subject/account references; legacy incomplete portfolios require controlled remediation. Account uniqueness is tenant/broker/external identifier when present (nullable for manual accounts).
+- Instrument primarily uses ISIN, with provider aliases. Source document (exact-byte SHA-256, source kind/system, locale, timezone, filename/reference and operator where applicable) → source record (original row, sequence, numeric text) → financial event → separate tax records. Preserve source transaction identity, event status, dates, instrument, quantities, original/event currencies, amounts, fees, withholding, net and warnings.
+- Evidence links, provider service periods, correction history, distribution details, custody-transfer lineage, lots, calculation runs and external synchronization records preserve context without rewriting observed evidence. Entitlement quantity is not holding quantity.
+- Analytical metrics and presentation are derived, not canonical. Prefer regular views; materialized views only when measured need justifies explicit refresh semantics. Tenant locale, IANA timezone, display currency and calendar affect display/input defaults only; historical facts are untouched. Idempotent preference upsert validates settings.
 
-Source facts are immutable. Normalization and calculations are versioned and reproducible.
+## Import and persistence
 
-The canonical core must not depend on a broker, Stock Events, a database vendor,
-an API provider or a deployment platform. Provider-specific formats and
-semantics belong in adapters at the integration boundary. An adapter may
-translate canonical facts or return external results, but it must not redefine
-the canonical ledger or become the source of tax evidence.
+Source adapters own transport, mapping, locale, sign, classification, timestamps, documented FX/tax semantics and fixtures. Manual entry requires identity, date, event type and exact decimal input; JSON/API transport stays outside the core.
 
-## Factual data and analytical independence
+Trade Republic maps BUY/SELL, dividends, cash interest, deposits/withdrawals, cash transfers, referral income and technical custody movements. BUY quantity is positive, amount negative; SELL quantity negative, amount positive. Dividend quantities are informational. Paired technical movements have no economic impact only when net quantity and value are zero; preserve original acquisition lineage. Blank tax is unknown, explicit zero confirmed zero. Cash-balance interest is not a security holding. A provider service-period change is temporal context, not a disposal or a fiscal classification.
 
-The canonical database stores observed or explicitly corrected financial facts independently from business interpretations, analytical metrics and presentation choices.
+Validate source shape, duplicates and exact numeric fidelity before persistence. Only documented fee/tax absolute-value transformations are allowed. Reconcile source counts/fingerprint, cash by currency, instrument quantities, fees, dividends, interest, withholding, transfers and opening/closing balances. Classify discrepancies (match, rounding, missing data, classification difference, unresolved, expected technical movement) with evidence and explanation. Keep real reconciliation reports private.
 
-The persistence layer may store:
+`persist_document()` hashes exact bytes, locks portfolio/hash within the transaction, returns the existing document on repeat import and atomically persists document, rows, events and tax records. Roll back on any failure. The generic importer does not yet populate evidence links, service-period links, correction records or income-distribution details as a replayable general operation. Provisioning and source-document replacement/versioning are outside this module. See [issue #18](https://github.com/ajmeireles/thinknew-investments/issues/18).
 
-- source and normalized event identity;
-- instrument, portfolio and account references;
-- event dates and timestamps;
-- quantities and entitlement quantities;
-- per-unit distribution amounts;
-- original and reporting currencies;
-- original amounts, exchange-rate data and converted amounts;
-- observed source withholding and net amounts;
-- source-document provenance, hashes and correction history;
-- calculation evidence and status.
+Use a reasoned, idempotent business reversal (REVERSED document, VOIDED events), never destroy original rows; refuse automatic reversal when already externally synchronized. External adapters return normalized REQUESTED/REVERSED/FAILED/BLOCKED status without direct database writes. Void only after confirmed provider reversal; failures leave events unchanged. Stock Events payload mapping is qualified locally only for BUY/SELL and standalone cash movements. Dividends, interest, other income and technical migration remain unqualified; no remote writes or reversals. Existing external sync and remediation/backfill tools are frozen until a concrete need arises.
 
-Database constraints protect structural integrity through keys, tenant boundaries,
-types, required structural values, technical uniqueness and valid relationships.
-They must not silently encode an unapproved interpretation of investment performance,
-dividend growth, tax treatment or reporting methodology.
+## Precision, dates and currencies
 
-Analytical results are derived through queries, views, APIs or calculation services.
-They may include annual totals, trailing-period totals, dividend-per-unit evolution,
-gross/withholding/net presentations, growth metrics, projections and tax reports.
-No analytical metric is canonical unless explicitly approved and documented with its
-calculation method, input period, currency and assumptions.
+Use Python Decimal and PostgreSQL NUMERIC, never float or money; retain source numeric text, locale and scale. Reject ambiguous separators and unsupported precision (initial target 18 fractional digits). Store unrounded values; explicit rounding boundaries record scale, mode, reason and rule version. Normalize three-letter uppercase currency codes. Preserve original amount/currency together and separate from event currency. FX rate means event-currency units per original-currency unit; requires original context and both currencies. Source/timestamp requires a rate. Do not invent rates or FX dates; same-currency events may have no rate. Date-only values stay dates, explicit timezone-aware instants normalize to UTC; reject ambiguous/nonexistent naive timestamps without disambiguating evidence.
 
-Regular views are preferred for current derived read models. Materialized views
-may be introduced only when measured performance requires persisted query results.
-They are caches/read models, not authoritative sources, and their refresh state must
-be explicit. Derived values must never replace or overwrite canonical facts.
+## Database and operational boundaries
 
-## Multi-portfolio model
+All migrations 001–027 in `db/migrations/` are immutable schema history. The previously verified private Neon development inventory was 27 recorded migrations, 19 public tables and 16 tenant RLS tables (RLS enabled and forced by migrations 017/027); verify current state and checksums before authorized work. CI uses fresh disposable PostgreSQL; destructive tests require exact database `investments_test`, explicit `ALLOW_DESTRUCTIVE_TEST_DB=1`, local configuration and actual loopback connection, rejecting remote/service/address indirection. The full PostgreSQL suite must execute with zero skips.
 
-Every financial event belongs to a portfolio/account. Consolidated reports are queries over portfolios; they do not erase portfolio boundaries.
+Neon is development, not production. Operations require separate authorization, versioned migrations or controlled repeatable scripts; no ad hoc writes. Use restricted credentials outside GitHub; never expose or cache personalized responses as shared data. Before operational use, qualify local forwarding, environment protection, checksum comparison and non-superuser tenant isolation ([#19](https://github.com/ajmeireles/thinknew-investments/issues/19), [#21](https://github.com/ajmeireles/thinknew-investments/issues/21)). Backfill uses read-only audit, private proposals, explicit approval, transaction and post-write verification; a READY result is not authorization.
 
-## Integration boundary
+Shared infrastructure/connector procedures live in [thinknew-infrastructure](https://github.com/ajmeireles/thinknew-infrastructure) and [thinknew-connectors](https://github.com/ajmeireles/thinknew-connectors). Cloudflare/Hyperdrive and live API deployment are deferred.
 
-The dependency direction is:
+## Durable decisions
 
-source adapters -> staging -> canonical core -> derived calculations
-canonical core -> provider adapters
+| Decision | Status |
+| --- | --- |
+| Provider-neutral canonical facts; separate immutable evidence, normalization, derived calculations and presentation; Trade Republic is only an adapter. | Accepted |
+| GitHub is the authoritative project knowledge store; Neon is private persistent development state. | Accepted |
+| Portugal-first; keep FIFO and exact data foundations, defer global tax engines, other cost methods and speculative integrations. | Accepted |
+| Business, fiscal and analytical interpretations require evidence and explicit PO approval; do not infer them from available columns. | Accepted |
+| Small standalone PRs, CI and focused review; no chained drafts. Independent audit at operational/fiscal/production milestones or critical changes. Explicit PO authorization for merges, Neon operations, external writes and production remains in force. | Simplified workflow |
+| Repository stays public; retained historical numerical examples have no demonstrated direct identifiers, but real/synthetic provenance and indirect association are unresolved. PO accepted residual risk for consolidation; reopen if real provenance is confirmed. No history rewrite; no private data, credentials or unredacted files. | Accepted for consolidation ([#23](https://github.com/ajmeireles/thinknew-investments/issues/23)) |
 
-The core owns the contracts and audit state. Each provider adapter owns only
-the translation, authentication and provider limitations for that external
-system. Replacing an integration must not require changing the canonical schema
-or financial calculations.
-
-## Public/private boundary
-
-Code, documentation, schemas, tests, and anonymized fixtures are public. Real financial documents, database contents, identifiers, and credentials remain private.
-
-## Regional display preferences
-
-Each tenant can have independent presentation preferences: locale, IANA timezone,
-display currency and calendar. These preferences affect presentation and new user
-input defaults only. They never reinterpret historical amounts, dates, source locale,
-or exchange-rate evidence stored in the ledger.
-
-Application boundaries normalize locale separators, validate IANA timezones and normalize display currency codes before preferences are stored. Invalid regional settings are rejected rather than silently falling back.
-
-Preference updates use an idempotent upsert per tenant. The normalized profile is returned to the caller, while ledger events and source provenance remain untouched.
+Historical decisions, operational commands, mapping tables and original validation evidence are preserved at the [consolidation revision](https://github.com/ajmeireles/thinknew-investments/tree/fd6335fc4a35537f5ddfeefb516748fc5c183fe6/docs). The fiscal development example is scoped in [Tax and cost basis](TAX_AND_COST_BASIS.md).
