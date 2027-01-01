@@ -9,6 +9,8 @@ on:
       - '.github/workflows/frontend-preview.yml'
   pull_request:
     paths:
+      - 'src/investment_ledger/**'
+      - 'pyproject.toml'
       - 'frontend/**'
       - '.github/workflows/frontend-preview.yml'
   workflow_dispatch:
