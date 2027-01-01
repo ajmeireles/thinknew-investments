@@ -1,46 +1,28 @@
 # ThinkNew Investments
 
-Public, auditable foundation for a multi-broker and multi-portfolio investment ledger.
+An auditable, provider-neutral investment ledger for multiple brokers, portfolios and tenants. Start small: the first useful workflow is Trade Republic CSV → normalized events → reconciliation → FIFO lots → dividend and withholding summaries → an annual Portugal-oriented report.
 
-The project normalizes heterogeneous broker exports into a canonical financial model and supports:
+The repository already includes normalized imports, PostgreSQL persistence, tenant isolation, custody-transfer lineage and deterministic FIFO BUY/SELL snapshots. Complete income/correction persistence, fiscal qualification and operational readiness are still pending.
 
-- a multi-broker, multi-portfolio and multi-tenant model with future tax-residence extension points;
-- immutable source evidence and reproducible imports;
-- trades, cash movements, dividends, interest, fees and transfers; corporate-action support remains future scope;
-- source and intermediary withholding facts, with Portuguese policy and foreign-tax-credit calculations kept as a qualified future layer;
-- FIFO lot tracking and reconciliation;
-- a controlled Stock Events payload boundary; remote synchronization remains unqualified.
+## Run locally
 
-## Current phase
+Python 3.11+:
 
-The current Draft increment provides a validated provider-neutral vertical slice:
+```sh
+python -m pip install -e ".[dev]"
+ruff check . --ignore I001
+pytest
+```
 
-- normalized source events;
-- PostgreSQL persistence with tenant RLS;
-- custody-transfer lineage;
-- FIFO BUY/SELL calculation snapshots;
-- documentary evidence and auditable manual corrections;
-- dividend entitlement and per-unit distribution details.
+The regular suite skips PostgreSQL-only tests without a disposable test database. GitHub Actions runs the complete suite against isolated PostgreSQL with zero skips. Never point destructive tests at Neon or any real database. Never commit credentials, private statements or personal financial data.
 
-The project is not production-ready and does not claim complete Portuguese tax treatment or external synchronization. No personal financial data is stored in this public repository.
+## Project guide
 
-## Principles
+- [Architecture and engineering decisions](docs/ARCHITECTURE.md)
+- [Tax and cost basis](docs/TAX_AND_COST_BASIS.md)
+- [Current status](docs/STATUS.md) and [backlog](https://github.com/ajmeireles/thinknew-investments/issues)
+- [Contributing](CONTRIBUTING.md) and [security](SECURITY.md)
 
-1. Preserve original evidence.
-2. Normalize only through versioned source adapters.
-3. Keep source facts separate from derived calculations.
-4. Make every calculation reproducible and auditable.
-5. Treat broker and Stock Events data as integrations, not as the canonical ledger.
-6. Never commit credentials or personal financial data.
+Historical documentation and acceptance evidence remain available at the [PR #17 consolidation revision](https://github.com/ajmeireles/thinknew-investments/tree/fd6335fc4a35537f5ddfeefb516748fc5c183fe6/docs). The repository remains public; actual financial records belong in private authorized environments.
 
-## Planned layers
-
-~~~text
-Source evidence -> Broker adapter -> Canonical ledger -> Calculations -> Reports/integrations
-~~~
-
-Start with [docs/PROJECT.md](docs/PROJECT.md), then read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DATA_MODEL.md](docs/DATA_MODEL.md), [docs/STATUS.md](docs/STATUS.md), [docs/VALIDATION.md](docs/VALIDATION.md), [docs/IMPORT_PIPELINE.md](docs/IMPORT_PIPELINE.md), and [docs/TAX_MODEL.md](docs/TAX_MODEL.md).
-
-## Disclaimer
-
-This is software engineering infrastructure, not tax, legal, or investment advice. See DISCLAIMER.md.
+This is software for financial records, not investment, tax or legal advice. See [DISCLAIMER.md](DISCLAIMER.md).
