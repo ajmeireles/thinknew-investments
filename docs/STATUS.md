@@ -6,16 +6,15 @@
 - Migrations 001–027, existing tests, calculation snapshots and RLS are retained. The historical findings' original definitions were unavailable; the accepted evidence exception does not assert formal per-ID closure. Independent continuity exercise was NOT TESTED.
 - Neon is private development only. No live checksum verification, external synchronization, production readiness or Portuguese fiscal certification is claimed. No operational authorization changes.
 
-## Current consolidation
+## Current development baseline
 
-PR #36 is the sole active PR; #31 and #34 closed without merge. Issue #33 remains open. React supersedes the static preview. Preserve the Python structure: static diagnostics found no import cycles or exact nontrivial AST duplicate bodies across 40 modules. Diagnostics are advisory, limited to src, include type-only imports and package edges, and do not establish runtime reachability or semantic duplication; path enumeration may scale poorly. Do not treat these as regression gates.
+[PR #36](https://github.com/ajmeireles/thinknew-investments/pull/36) merged at `251edda8488801f74f2b6217552e07190448d002`. Independent [follow-up audit](https://github.com/ajmeireles/thinknew-investments/pull/36#issuecomment-8279379329): ACCEPT WITH P2 RESERVATIONS; both P1 closed. [Backend CI](https://github.com/ajmeireles/thinknew-investments/actions/runs/53128691896) and [frontend/DEV publication](https://github.com/ajmeireles/thinknew-investments/actions/runs/53128691895) passed after merge. Synthetic-only DEV publication is authorized; no production or live database qualification. PRs #31 and #34 closed without merge; issue #33 remains open.
 
-Independent audit of b954bfe: no P0, two P1 governance/documentation findings, eleven P2 findings. Conditional acceptance with reservations after P1 closure. PO authorization is [recorded](https://github.com/ajmeireles/thinknew-investments/pull/36#issuecomment-8279213651); PR metadata corrected. Pages environment policy verification remains blocked by connector access. Follow-up fixes and final qualification are tracked in [PR #36](https://github.com/ajmeireles/thinknew-investments/pull/36); consult Actions for exact-revision results. Browser smoke passed at audited revision; compiled-build requalification pending. No merge authorization.
+React supersedes the static preview. Preserve the Python structure. Static diagnostics are advisory, limited to src, include type-only imports and package edges, and do not establish runtime reachability or semantic duplication; path enumeration may scale poorly. Remaining reservations: action SHA and Node patch pinning, browser downloads, historical branch cleanup (separate approval), and Pages environment policy review before non-synthetic publication. Restrict the maintained Pages workflow to main; historical branch workflow and environment rule must also be retired separately to fully prevent prototype publication.
 
 ## Next
 
-1. Complete consolidation: static analysis, dependency qualification, frontend interaction tests and independent review. Avoid speculative directory moves.
-2. Qualify instrument catalogue and authenticated read-only API; preserve existing ledger and migrations.
-3. Continue interoperability milestone #35. Fiscal reporting is a separate backlog item, not the immediate product objective.
+1. Qualify instrument catalogue and authenticated read-only API; preserve existing ledger and migrations.
+2. Continue interoperability milestone #35. Fiscal reporting is a separate backlog item, not the immediate product objective.
 
 Tenant isolation (#19), mixed-currency FIFO (#20), Neon qualification (#21) and replayable income/corrections (#18) remain open. No live database or production changes are authorized by this document. GitHub Issues, PRs and Actions retain detailed evidence.
