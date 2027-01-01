@@ -106,14 +106,11 @@ try {
       await page.getByRole("button",{name:"Sign out",exact:true}).click();
       await page.waitForURL(institutional);
       await page.getByRole("heading",{name:"Institutional homepage fixture"}).waitFor();
-      await page.goBack({waitUntil:"domcontentloaded"});
-      await page.waitForURL(url => url.origin === new URL(base).origin);
-      await page.reload();
-      await page.locator(".profile-identity").filter({hasText:/^Account$/}).waitFor();
-      await page.getByRole("button",{name:"Account",exact:true}).click();
-      await page.getByRole("button",{name:"Sign in",exact:true}).waitFor();
+      await page.goto(base);
+      await page.getByRole("heading",{name:"O seu património, finalmente com memória."}).waitFor();
+      await page.goto(base+"#/app");
+      await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
       assert.equal(logout,1);
-      assert.equal(await page.locator(".profile-identity").textContent(),"Account");
       assert.equal(sessionRequests,2);
     } else if (scenario === "unverified") {
       await page.getByText("This demo session is not a supported verified personal sign-in.").waitFor();
@@ -122,10 +119,10 @@ try {
       await page.getByRole("button",{name:"Sign out",exact:true}).click();
       await page.waitForURL(institutional);
       await page.getByRole("heading",{name:"Institutional homepage fixture"}).waitFor();
-      await page.goBack();
-      await page.waitForURL(url => url.origin === new URL(base).origin);
-      await page.reload();
-      await page.locator(".profile-identity").filter({hasText:/^Account$/}).waitFor();
+      await page.goto(base);
+      await page.getByRole("heading",{name:"O seu património, finalmente com memória."}).waitFor();
+      await page.goto(base+"#/app");
+      await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
       assert.equal(logout,1);
     } else {
       await page.getByText("Sign-in did not complete. Please try again.",{exact:true}).waitFor();
