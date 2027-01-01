@@ -52,40 +52,6 @@ jobs:
           path: ${{ runner.temp }}/openapi.json
           retention-days: 7
           if-no-files-found: error
-      - name: Qualify OpenAPI TypeScript generation (isolated candidate)
-        run: |
-          tool_dir="$RUNNER_TEMP/openapi-tooling"
-          mkdir -p "$tool_dir"
-          npm install --prefix "$tool_dir" --save-exact --ignore-scripts --no-fund --no-audit @hey-api/openapi-ts@0.90.10 typescript@5.8.3
-          npm audit --prefix "$tool_dir" --audit-level=high
-          npm ls --prefix "$tool_dir" --all --json > "$tool_dir/dependency-tree.json"
-          npm query --prefix "$tool_dir" "*" > "$tool_dir/dependency-metadata.json"
-          cat > "$tool_dir/generate.mjs" <<'EOF'
-          import { createClient } from "@hey-api/openapi-ts";
-          await createClient({ input: process.argv[2], output: process.argv[3], plugins: ["@hey-api/typescript"] });
-          EOF
-          node "$tool_dir/generate.mjs" "$RUNNER_TEMP/openapi.json" "$tool_dir/generated"
-          node "$tool_dir/generate.mjs" "$RUNNER_TEMP/openapi.json" "$tool_dir/repeated"
-          diff -r "$tool_dir/generated" "$tool_dir/repeated"
-          cat > "$tool_dir/contract-check.ts" <<'EOF'
-          import type { GetCapabilitiesResponse as Capabilities } from "./generated/types.gen";
-          const valid: Capabilities = { mode: "foundation", authenticated_data: false, private_data: false };
-          // @ts-expect-error Private data must not be advertised by this foundation.
-          const invalid: Capabilities = { ...valid, private_data: true };
-          EOF
-          ./node_modules/.bin/tsc --strict --noEmit --skipLibCheck "$tool_dir/contract-check.ts"
-          cp "$tool_dir/generated/types.gen.ts" src/features/api/contract.generated.ts
-      - name: Preserve candidate dependency resolution
-        uses: actions/upload-artifact@v4
-        with:
-          name: openapi-tooling-evidence
-          path: |
-            ${{ runner.temp }}/openapi-tooling/package.json
-            ${{ runner.temp }}/openapi-tooling/package-lock.json
-            ${{ runner.temp }}/openapi-tooling/dependency-tree.json
-            ${{ runner.temp }}/openapi-tooling/dependency-metadata.json
-          retention-days: 7
-          if-no-files-found: error
       - name: Build unconfigured public preview
         if: github.event_name == 'pull_request'
         env:

@@ -20,14 +20,7 @@ The demo instrument selections are deliberately anonymous and synthetic, not an 
 
 The Refresh control checks the FastAPI capability contract, not portfolio data. Set `VITE_API_BASE_URL=http://127.0.0.1:5173` for local Vite development with the FastAPI server on port 8000 (Vite proxies `/v1`). Leave unset for the public Pages preview. No credentials are sent. Cross-origin deployment and authentication remain unqualified.
 
-### OpenAPI types (candidate tooling)
 
-Before a local TypeScript build, install the Python package with server extras and export the FastAPI schema, then generate types from the frontend directory:
+### OpenAPI contract
 
-```sh
-python -c 'import json; from investment_ledger.http_api import app; print(json.dumps(app.openapi()))' > /tmp/thinknew-openapi.json
- # Candidate generator: see the exact isolated generation procedure in
- # .github/workflows/frontend-preview.yml (Hey API 0.99.0).
-```
-
-CI generates these types before builds. This candidate workflow is not yet a locked reproducible toolchain; do not hand-edit generated types. Runtime response checks remain mandatory.
+CI exports the authoritative FastAPI schema. Automatic TypeScript generation is deferred pending security and reproducibility qualification in thinknew-infrastructure issue #7. The small public capability response is checked at runtime; no generator dependency is required for local builds.

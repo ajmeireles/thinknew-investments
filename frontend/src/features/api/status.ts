@@ -1,4 +1,5 @@
-import type { GetCapabilitiesResponse as Capabilities } from "./contract.generated";
+// Runtime boundary for the public foundation capability contract.
+type Capabilities = { mode: "foundation"; authenticated_data: false; private_data: false };
 
 function isFoundationCapabilities(value: unknown): value is Capabilities {
   if (!value || typeof value !== "object") return false;
