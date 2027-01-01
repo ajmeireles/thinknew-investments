@@ -76,3 +76,25 @@ def test_fifo_bridge_rejects_migration_without_lineage():
             instrument_isin="IE000TEST001",
             currency="EUR",
         )
+
+
+def test_fifo_bridge_rejects_explicit_currency_mismatch():
+    buy = {
+        "event_type": "BUY", "instrument_isin": "IE000TEST001",
+        "date": "2026-01-02", "quantity": Decimal(2),
+        "unit_price": Decimal(100), "currency": "USD",
+    }
+    with pytest.raises(ValueError, match="BUY event currency"):
+        acquisition_lots_from_events(
+            [buy], pool_key=POOL, instrument_isin="IE000TEST001", currency="EUR"
+        )
+    lots = acquisition_lots_from_events(
+        [{**buy, "currency": "EUR"}],
+        pool_key=POOL, instrument_isin="IE000TEST001", currency="EUR",
+    )
+    with pytest.raises(ValueError, match="SELL event currency"):
+        allocate_sell_event(
+            FifoCostBasis(), lots,
+            {"event_type": "SELL", "quantity": Decimal(-1), "currency": "USD"},
+            pool_key=POOL, currency="EUR",
+        )

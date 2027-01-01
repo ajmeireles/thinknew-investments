@@ -20,14 +20,13 @@ try {
   await page.getByRole("button", {name:"Close menu", exact:true}).click();
   assert.equal(await page.locator("aside.side.collapsed").count(), 1);
   await page.getByRole("button", {name:"Open menu", exact:true}).click();
-  await page.getByRole("button", {name:"Language", exact:true}).click();
-  await page.getByRole("menuitem", {name:"Português", exact:true}).click();
-  await page.getByRole("button", {name:"Language", exact:true}).getByText("Português").waitFor();
+  assert.equal(await page.getByRole("button", {name:"Language", exact:true}).isDisabled(), true);
   await page.getByRole("button", {name:"Change theme", exact:true}).click();
   await page.getByRole("menuitem", {name:"Radiant", exact:true}).click();
   assert.match(await shell.getAttribute("class"), /palette-radiant/);
   await page.getByRole("button", {name:"Toggle dark mode", exact:true}).click();
   assert.match(await shell.getAttribute("class"), /theme-dark/);
+  assert.equal(await shell.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(14, 21, 34)");
   await page.getByRole("button", {name:"Settings", exact:true}).click();
   await page.getByRole("dialog", {name:"Display settings"}).waitFor();
   await page.getByRole("dialog").locator("select").selectOption("compact");
@@ -37,7 +36,7 @@ try {
   assert.match(await shell.getAttribute("class"), /palette-default/);
   await page.getByRole("button", {name:"Done", exact:true}).click();
   await page.getByRole("button", {name:"Refresh", exact:true}).click();
-  await page.getByRole("status").filter({hasText:"Synthetic data refreshed at"}).waitFor();
+  await page.getByRole("status").filter({hasText:"API not configured — synthetic preview only."}).waitFor();
   await page.getByRole("button", {name:"Account",exact:true}).click();
   const accountConfigured = await page.getByRole("button", {name:"Create account"}).count() === 1;
   if (accountConfigured) {
@@ -98,9 +97,13 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("link", { name: "Overview", exact: true }).click();
   await page.getByRole("heading", { name: "Investment overview" }).waitFor();
+  await page.getByRole("button", {name:"Close menu", exact:true}).click();
+  await page.locator("aside.side").waitFor({state:"hidden"});
+  await page.getByRole("button", {name:"Open menu", exact:true}).click();
+  await page.getByRole("link", {name:"Overview",exact:true}).waitFor();
   await page.screenshot({path:join(evidence,"05-mobile.png"),fullPage:true});
   assert.deepEqual(errors, []);
-  await writeFile(join(evidence,"acceptance.md"), `# Frontend acceptance evidence\n\nRevision: ${process.env.GITHUB_SHA ?? "local"}\n\nPASS: account gate is correct for the configured or unconfigured build, navigation, catalogue filtering, empty state, reset, six metadata records, instrument detail, add/remove demo selections, persistence after reload, mobile navigation, no uncaught errors.\n\nNOT FUNCTIONAL: overview metrics, chart, allocation and transactions are static synthetic fixtures; CSV import is disabled. Local selection persistence tested; no actual holdings persistence, authenticated API or live financial calculations tested.\n\nScreenshots are evidence for review, not automated visual approval.\n`);
+  await writeFile(join(evidence,"acceptance.md"), `# Frontend acceptance evidence\n\nRevision: ${process.env.GITHUB_SHA ?? "local"}\n\nPASS: desktop/mobile sidebar toggle, disabled language control, palette selection, dark shell background, density and appearance reset, unconfigured API refresh status, account gate is correct for the configured or unconfigured build, navigation, catalogue filtering, empty state, reset, six metadata records, instrument detail, add/remove demo selections, persistence after reload, mobile navigation, no uncaught errors.\n\nNOT FUNCTIONAL: overview metrics, chart, allocation and transactions are static synthetic fixtures; CSV import is disabled. Local selection persistence tested; no actual holdings persistence, authenticated API or live financial calculations tested.\n\nScreenshots are evidence for review, not automated visual approval.\n`);
   console.log("Browser smoke PASS: overview, catalogue, search, empty state, mobile navigation, no uncaught page errors.");
 } finally {
   await browser.close();

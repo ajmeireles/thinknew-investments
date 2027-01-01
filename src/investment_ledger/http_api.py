@@ -18,11 +18,11 @@ class Capabilities(BaseModel):
 app = FastAPI(title="ThinkNew Investments API", version="0.1.0")
 
 
-@app.get("/health", response_model=Health)
+@app.get("/health", response_model=Health, operation_id="getHealth")
 def health() -> Health:
     return Health()
 
 
-@app.get("/v1/capabilities", response_model=Capabilities)
+@app.get("/v1/capabilities", response_model=Capabilities, operation_id="getCapabilities")
 def capabilities() -> Capabilities:
     return Capabilities()

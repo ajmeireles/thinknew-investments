@@ -4,7 +4,7 @@ React, TypeScript and Vite DEV preview. Public reference catalogue and synthetic
 
 ## WorkOS AuthKit (identity-only staging)
 
-The Account screen uses the official AuthKit React SDK for hosted sign-up, sign-in and sign-out. Authentication is disabled by default; the published Pages artifact explicitly uses an empty client ID. The separate CI test build uses a fake public client ID and intercepted provider endpoints, never live credentials.
+The Account screen uses the official AuthKit React SDK for hosted sign-up, sign-in and sign-out. Authentication is disabled by default; the public PR preview uses an empty client ID; the main DEV build uses the configured public WORKOS_CLIENT_ID repository variable, if present. The separate CI test build uses a fake public client ID and intercepted provider endpoints, never live credentials.
 
 To qualify a real staging environment (separate operational approval):
 
@@ -15,3 +15,12 @@ To qualify a real staging environment (separate operational approval):
 5. The future authenticated API must validate signatures, issuer, expiration, and application client ID, use a trusted server-side identity-to-tenant mapping, enforce membership and RLS, and require session-bound MFA assurance appropriate to the provider. WorkOS tokens lack intrinsic MFA-completion claims; never infer MFA from email, token existence, enrolled factors or timestamps. See [Sessions](https://workos.com/docs/authkit/sessions) and [MFA verification](https://workos.com/docs/authkit/mfa). Do not use the frontend identity as authorization.
 
 The demo instrument selections are deliberately anonymous and synthetic, not an account's personal holdings. No database or production changes.
+
+## API connectivity
+
+The Refresh control checks the FastAPI capability contract, not portfolio data. Set `VITE_API_BASE_URL=http://127.0.0.1:5173` for local Vite development with the FastAPI server on port 8000 (Vite proxies `/v1`). Leave unset for the public Pages preview. No credentials are sent. Cross-origin deployment and authentication remain unqualified.
+
+
+### OpenAPI contract
+
+CI exports the authoritative FastAPI schema. Automatic TypeScript generation is deferred pending security and reproducibility qualification in thinknew-infrastructure issue #7. The small public capability response is checked at runtime; no generator dependency is required for local builds.

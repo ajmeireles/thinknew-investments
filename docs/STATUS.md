@@ -41,7 +41,7 @@ Synthetic selection only: browse, filter, inspect, add and remove known instrume
 
 ## Account access increment
 
-WorkOS AuthKit hosted identity is the selected staging candidate. The official React SDK is integrated into the synthetic preview behind an explicit public client ID; default and published Pages builds remain unconfigured. CI tests the actual SDK redirect, PKCE callback and logout against intercepted synthetic provider responses; it must not be interpreted as live sign-in or MFA qualification. Details, configuration and security gates: [frontend README](../frontend/README.md). WorkOS account/environment configuration, real provider credentials, actual registration and mandatory MFA, first-party session restoration, authenticated API and identity-to-tenant binding remain unqualified. No Neon or production operation.
+WorkOS AuthKit hosted identity is the selected staging candidate. The official React SDK is integrated into the synthetic preview behind an explicit public client ID; default and PR preview builds remain unconfigured; main DEV uses the public WORKOS_CLIENT_ID repository variable if configured. CI tests the actual SDK redirect, PKCE callback and logout against intercepted synthetic provider responses; it must not be interpreted as live sign-in or MFA qualification. Details, configuration and security gates: [frontend README](../frontend/README.md). WorkOS account/environment configuration, real provider credentials, actual registration and mandatory MFA, first-party session restoration, authenticated API and identity-to-tenant binding remain unqualified. No Neon or production operation.
 
 ## Current product priorities (PO direction, 2027-01-01)
 
@@ -57,3 +57,7 @@ Tenant isolation (#19), mixed-currency FIFO (#20), Neon qualification (#21) and 
 ## HTTP foundation increment
 
 FastAPI health and capability contracts with OpenAPI and negative tests; no private routes, database access, authentication, CORS or deployment. Next qualify identity and frontend integration against the HTTP contract. CI evidence belongs to the implementation PR.
+
+## Frontend/API integration checkpoint (2027-01-01)
+
+Draft PR #48, tested revision `86d95e2055dab45f304203410f341c1ee49cce36`: [backend CI #505](https://github.com/ajmeireles/thinknew-investments/actions/runs/53161545529) and [frontend #90](https://github.com/ajmeireles/thinknew-investments/actions/runs/53161545565) completed successfully. Native FastAPI OpenAPI export and runtime capability validation retained; automatic TypeScript generation deferred pending infrastructure issue #7 qualification. Language selection disabled until translations exist; actual Account sign-out retained. No private API, Neon access or deployment qualified. Visual acceptance evidence review remains pending; continue within PR #48 before requesting merge approval.

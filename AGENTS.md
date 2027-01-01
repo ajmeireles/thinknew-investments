@@ -12,6 +12,13 @@ Read [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/STATUS
 - Do not merge without explicit PO authorization and green CI. No Neon operation, external write or deployment without its own approval. No additional paid resources without approval.
 - Independent audits are reserved for critical changes or operational, fiscal and production qualification milestones. Close the current PR before starting unrelated work; update status only when scope, durable decisions or the next task changes. Use Issues, PRs and Actions instead of duplicating logs.
 
+## Shared engineering knowledge
+
+- Prefer simple, secure, efficient and maintainable native solutions (KISS, DRY, YAGNI, SSBT). Justify new dependencies by a concrete need, alternatives, security, maintenance, cost and reproducible validation.
+- Consult [ThinkNew Infrastructure](https://github.com/ajmeireles/thinknew-infrastructure) for shared technology, infrastructure and qualification evidence, and [ThinkNew Connectors](https://github.com/ajmeireles/thinknew-connectors) for reusable integration implementations. Inspect current relevant branches and evidence before reuse.
+- Consolidate reusable findings incrementally in the responsible repository under its own contribution and approval rules; link rather than duplicate. Keep product-specific contracts and financial rules here. Distinguish research from qualification.
+- Obtain explicit PO approval before creating another repository; justify why existing repositories cannot accommodate the responsibility.
+
 ## Session continuity
 
 - On entry or model change, reconstruct context from the repository, current branch and exact HEAD, open Issues/PRs, CI and recorded approvals. Treat chat summaries as hints only; resolve discrepancies against GitHub and ask the PO when authority is unclear.

@@ -132,3 +132,17 @@ def test_trade_republic_rejects_incomplete_transfer_lineage():
                 "transfer_lineage_id": "transfer-001",
             }
         )
+
+
+@pytest.mark.parametrize("invalid_date", ["2026-02-30", "not-a-date", "2026-12-10T12:00:00"])
+def test_manual_entry_rejects_invalid_date(invalid_date):
+    with pytest.raises(ValueError, match="invalid local date"):
+        ManualEntryAdapter().normalize(
+            {
+                "entry_id": "manual-invalid-date",
+                "event_type": "CASH_DEPOSIT",
+                "date": invalid_date,
+                "currency": "EUR",
+                "net_amount": "10",
+            }
+        )

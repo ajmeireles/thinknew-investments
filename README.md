@@ -1,8 +1,8 @@
 # ThinkNew Investments
 
-An auditable, provider-neutral investment ledger for multiple brokers, portfolios and tenants. Start small: import and reconcile original broker records, maintain a provider-neutral ledger, and enable validated interoperability with external portfolio applications. The product direction includes an instrument catalogue and an independent portfolio frontend backed by a read-only API. Portugal is the initial market, not the limit of the architecture.
+An auditable, provider-neutral investment ledger for multiple brokers, portfolios and tenants. Start small: import and reconcile original broker records, maintain a provider-neutral ledger, and expose validated ledger information through the independent frontend. External interoperability is deferred; Stock Events is suspended until explicit PO instruction. The product direction includes an instrument catalogue and an independent portfolio frontend backed by a read-only API. Portugal is the initial market, not the limit of the architecture.
 
-The repository already includes normalized imports, PostgreSQL persistence, tenant isolation, custody-transfer lineage and deterministic FIFO BUY/SELL snapshots. Income/correction persistence, tenant isolation qualification, fiscal qualification and operational readiness remain incomplete. The React development preview uses synthetic fixtures; a minimal FastAPI HTTP foundation exposes health and capabilities only; authenticated data access is not yet implemented.
+The repository already includes normalized imports, PostgreSQL persistence, tenant isolation, custody-transfer lineage and deterministic FIFO BUY/SELL snapshots. Income/correction persistence, tenant isolation qualification, fiscal qualification and operational readiness remain incomplete. The React development preview uses synthetic fixtures; a minimal FastAPI HTTP foundation exposes health and capabilities only; local browser-to-API connectivity is tested; authenticated data access is not yet implemented.
 
 ## Run locally
 
