@@ -11,7 +11,15 @@ try {
   const page = await browser.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  await page.goto("http://127.0.0.1:4173/thinknew-investments/");
+  const baseUrl = "http://127.0.0.1:4173/thinknew-investments/";
+  await page.goto(baseUrl);
+  await page.getByRole("heading", { name: "O seu património, finalmente com memória." }).waitFor();
+  await page.getByText("Global Wealth Management Platform", { exact: true }).first().waitFor();
+  await page.screenshot({path:join(evidence,"00-institutional.png"),fullPage:true});
+  await page.getByRole("link", { name: "Entrar", exact: true }).click();
+  await page.getByRole("heading", { name: "Bem-vindo de volta" }).waitFor();
+  await page.screenshot({path:join(evidence,"00-login.png"),fullPage:true});
+  await page.goto(baseUrl + "#/app");
   await page.getByRole("heading", { name: "Investment overview" }).waitFor();
   assert.equal(await page.getByRole("button", {name:"Import Trade Republic CSV"}).isDisabled(), true);
   await page.getByText("Synthetic demonstration — no real portfolio data").waitFor();
