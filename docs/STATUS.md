@@ -27,6 +27,10 @@ Public listing identity reviewed on 2027-01-01 against Deutsche Börse instrumen
 
 Static public reference metadata only; not holdings, prices or authenticated API data. TER and distribution frequency remain unverified in the catalogue. Browser tests check search and source-link domain, not external navigation. [Backend CI](https://github.com/ajmeireles/thinknew-investments/actions/runs/53130085554) and [frontend CI](https://github.com/ajmeireles/thinknew-investments/actions/runs/53130085319) passed at `5140106460d4e105dbdf1d1808d7b60237f4a67f`. Publication of public reference metadata requires explicit PO approval; portfolio examples remain synthetic. No merge or deployment performed.
 
+## Reference metadata maintenance (PR #39)
+
+The PO authorized displaying available charges and distribution policies without waiting for perfect freshness. All six values are provisional until exact issuer documents and document dates are recorded. Issuer landing pages are navigation aids, not documentary proof. Review date is the catalogue review date, not the document effective date. Maintain each record in frontend/src/pages/Catalogue.tsx through a reviewed PR: compare the exact share-class ISIN against issuer documents, record the document URL and effective date, update the value and qualification together, and adjust browser expectations. Review when an issuer announces changes or before relying on the values. No automated refresh, live pricing or actual dividend calculation is implemented. Portfolio data remains synthetic.
+
 ## Next
 
 1. Qualify instrument catalogue and authenticated read-only API; preserve existing ledger and migrations.
