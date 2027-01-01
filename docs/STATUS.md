@@ -43,10 +43,13 @@ Synthetic selection only: browse, filter, inspect, add and remove known instrume
 
 WorkOS AuthKit hosted identity is the selected staging candidate. The official React SDK is integrated into the synthetic preview behind an explicit public client ID; default and published Pages builds remain unconfigured. CI tests the actual SDK redirect, PKCE callback and logout against intercepted synthetic provider responses; it must not be interpreted as live sign-in or MFA qualification. Details, configuration and security gates: [frontend README](../frontend/README.md). WorkOS account/environment configuration, real provider credentials, actual registration and mandatory MFA, first-party session restoration, authenticated API and identity-to-tenant binding remain unqualified. No Neon or production operation.
 
-## Next
+## Current product priorities (PO direction, 2027-01-01)
 
-1. Qualify the account access increment with browser evidence, focused security review and explicit merge/DEV authorization.
-2. Configure and qualify WorkOS staging with required MFA and real registration/login after the separate operational gate.
-3. Subsequently qualify the authenticated read-only API and continue interoperability milestone #35, preserving the existing ledger and migrations. Fiscal reporting remains separate.
+Frontend React and FastAPI are the primary development priorities. Deliver coherent, observable user journeys across the presentation and API boundaries. Progressively evolve the domain, persistence, ingestion, calculations, security and infrastructure only as needed to enable these journeys; reuse existing qualified work and avoid speculative expansion. Preserve all precision, provenance, tenant isolation, fiscal and operational gates.
+
+- Recover the actual frontend and API implementation before selecting the next increment. Complete administration and account journeys, distinguish synthetic behavior from live capabilities, and qualify authentication and tenant binding.
+- Incrementally establish the authenticated FastAPI contract and connect frontend journeys to it using synthetic fixtures and disposable test infrastructure first.
+- Evolve catalogue, portfolios, broker accounts and transactions according to concrete product needs and existing canonical contracts.
+- Stock Events integration is suspended until explicit contrary PO instruction: no further investigation, implementation, testing or synchronization targeting that integration. Defer the external interoperability objective in issue #35; retain existing work.
 
 Tenant isolation (#19), mixed-currency FIFO (#20), Neon qualification (#21) and replayable income/corrections (#18) remain open. No live database or production changes are authorized by this document. GitHub Issues, PRs and Actions retain detailed evidence.
