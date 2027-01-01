@@ -66,6 +66,24 @@ jobs:
           path: ${{ runner.temp }}/openapi.json
           retention-days: 7
           if-no-files-found: error
+      - name: Qualify OpenAPI TypeScript generation (isolated candidate)
+        run: |
+          tool_dir="$RUNNER_TEMP/openapi-tooling"
+          mkdir -p "$tool_dir"
+          npm install --prefix "$tool_dir" --save-exact --ignore-scripts --no-fund --no-audit openapi-typescript@7.8.0
+          npm audit --prefix "$tool_dir" --audit-level=high
+          generator="$tool_dir/node_modules/.bin/openapi-typescript"
+          "$generator" "$RUNNER_TEMP/openapi.json" -o "$tool_dir/contract.ts"
+          "$generator" "$RUNNER_TEMP/openapi.json" -o "$tool_dir/repeated.ts"
+          cmp "$tool_dir/contract.ts" "$tool_dir/repeated.ts"
+          cat > "$tool_dir/contract-check.ts" <<'EOF'
+          import type { operations } from "./contract";
+          type Capabilities = operations["getCapabilities"]["responses"][200]["content"]["application/json"];
+          const valid: Capabilities = { mode: "foundation", authenticated_data: false, private_data: false };
+          // @ts-expect-error Private data must not be advertised by this foundation.
+          const invalid: Capabilities = { ...valid, private_data: true };
+          EOF
+          ./node_modules/.bin/tsc --strict --noEmit --skipLibCheck "$tool_dir/contract-check.ts"
       - name: Build local API integration fixture
         env:
           VITE_API_BASE_URL: http://127.0.0.1:4175
