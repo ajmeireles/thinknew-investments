@@ -1,3 +1,17 @@
 # Web frontend
 
-React, TypeScript and Vite DEV preview. Synthetic fixtures only; no API, authentication or live operations. Overview and searchable instrument catalogue are enabled; other actions are disabled. Use Node 24, `npm ci`, `npm test`, `npm run dev` and `npm run build`. CI audits dependencies and runs Chromium smoke tests against the compiled build. GitHub Pages is DEV only, authorized for the preview branch and main after separately approved integration. The original HTML prototype is preserved in Git history.
+React, TypeScript and Vite DEV preview. Public reference catalogue and synthetic demonstration only; no private financial API or live operations. Use Node 24, `npm ci`, `npm test`, `npm run dev` and `npm run build`. CI audits dependencies and runs Chromium smoke tests against the compiled build. GitHub Pages is DEV only and publishes from main after separately approved integration.
+
+## WorkOS AuthKit (identity-only staging)
+
+The Account screen uses the official AuthKit React SDK for hosted sign-up, sign-in and sign-out. Authentication is disabled by default; the published Pages artifact explicitly uses an empty client ID. The separate CI test build uses a fake public client ID and intercepted provider endpoints, never live credentials.
+
+To qualify a real staging environment (separate operational approval):
+
+1. Create/select a free WorkOS staging application, enable hosted AuthKit, email verification, Google OAuth and the approved email method. Enable Microsoft/Apple only after qualifying their provider requirements and costs. Set MFA to **Required**, not Optional; do not enable enterprise SSO, impersonation or delegated authentication for this qualification. See [Social Login](https://workos.com/docs/authkit/social-login) and [MFA](https://workos.com/docs/authkit/mfa).
+2. Register the exact app URL as redirect and logout return URL and the exact origin in allowed CORS origins. Local Vite defaults to `http://localhost:5173/thinknew-investments/`; use the actual origin and path. Set only the public `VITE_WORKOS_CLIENT_ID=client_...` for a separately authorized staging build. Never pass an API key or secret as a Vite variable.
+3. The application explicitly disables SDK dev mode (no refresh token in localStorage). Session restoration requires compatible cookie configuration; GitHub Pages and the default WorkOS API are cross-site and cannot be assumed to provide persistent sessions. Qualify an appropriate first-party auth domain or a server-side session/BFF before relying on reload or refresh. No custom domain or paid resource is provisioned here.
+4. Test real registration/login, email verification, required TOTP enrollment and challenge including Google, logout, refresh/expiry, recovery, cancellation and rejected credentials in staging. Provider configuration, real MFA and cookie behavior are NOT TESTED by mocked browser tests. Do not expose private data.
+5. The future authenticated API must validate signatures, issuer, expiration, and application client ID, use a trusted server-side identity-to-tenant mapping, enforce membership and RLS, and require session-bound MFA assurance appropriate to the provider. WorkOS tokens lack intrinsic MFA-completion claims; never infer MFA from email, token existence, enrolled factors or timestamps. See [Sessions](https://workos.com/docs/authkit/sessions) and [MFA verification](https://workos.com/docs/authkit/mfa). Do not use the frontend identity as authorization.
+
+The demo instrument selections are deliberately anonymous and synthetic, not an account's personal holdings. No database or production changes.

@@ -6,7 +6,7 @@ import { join } from "node:path";
 const { chromium } = await import(pathToFileURL(join(process.env.RUNNER_TEMP, "browser-test/node_modules/playwright/index.mjs")).href);
 const evidence = join(process.env.RUNNER_TEMP, "frontend-acceptance");
 await mkdir(evidence, {recursive:true});
-const browser = await chromium.launch();
+const browser = await chromium.launch({executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined});
 try {
   const page = await browser.newPage();
   const errors = [];
@@ -16,6 +16,11 @@ try {
   assert.equal(await page.getByRole("button", {name:"Import Trade Republic CSV"}).isDisabled(), true);
   await page.getByText("Synthetic demonstration — no real portfolio data").waitFor();
   await page.screenshot({path:join(evidence,"01-overview.png"),fullPage:true});
+  await page.getByRole("button", {name:"Account",exact:true}).click();
+  await page.getByText("Registration and sign-in are not configured in this preview.").waitFor();
+  assert.equal(await page.getByRole("button", {name:"Create account"}).count(), 0);
+  await page.screenshot({path:join(evidence,"07-account-unconfigured.png"),fullPage:true});
+  await page.getByRole("link", {name:"Overview",exact:true}).click();
   await page.getByRole("link", { name: "Instruments", exact: true }).click();
   await page.getByRole("heading", { name: "Instrument catalogue" }).waitFor();
   const search = page.getByRole("searchbox");
@@ -68,7 +73,7 @@ try {
   await page.getByRole("heading", { name: "Investment overview" }).waitFor();
   await page.screenshot({path:join(evidence,"05-mobile.png"),fullPage:true});
   assert.deepEqual(errors, []);
-  await writeFile(join(evidence,"acceptance.md"), `# Frontend acceptance evidence\n\nRevision: ${process.env.GITHUB_SHA ?? "local"}\n\nPASS: navigation, catalogue filtering, empty state, reset, six metadata records, instrument detail, add/remove demo selections, persistence after reload, mobile navigation, no uncaught errors.\n\nNOT FUNCTIONAL: overview metrics, chart, allocation and transactions are static synthetic fixtures; CSV import is disabled. Local selection persistence tested; no actual holdings persistence, authenticated API or live financial calculations tested.\n\nScreenshots are evidence for review, not automated visual approval.\n`);
+  await writeFile(join(evidence,"acceptance.md"), `# Frontend acceptance evidence\n\nRevision: ${process.env.GITHUB_SHA ?? "local"}\n\nPASS: unconfigured account is explicitly unavailable, navigation, catalogue filtering, empty state, reset, six metadata records, instrument detail, add/remove demo selections, persistence after reload, mobile navigation, no uncaught errors.\n\nNOT FUNCTIONAL: overview metrics, chart, allocation and transactions are static synthetic fixtures; CSV import is disabled. Local selection persistence tested; no actual holdings persistence, authenticated API or live financial calculations tested.\n\nScreenshots are evidence for review, not automated visual approval.\n`);
   console.log("Browser smoke PASS: overview, catalogue, search, empty state, mobile navigation, no uncaught page errors.");
 } finally {
   await browser.close();
