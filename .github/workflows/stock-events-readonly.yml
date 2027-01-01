@@ -23,7 +23,7 @@ jobs:
               def redirect_request(self, *args, **kwargs):
                   return None
           opener = urllib.request.build_opener(NoRedirect())
-          def call(path, method="GET", body=None, idem=None):
+          def call(path, method="GET", body=None, idem=None, allow_conflict=False):
               headers = {"Authorization": "Bearer " + os.environ["STOCK_EVENTS_API_KEY"], "Accept": "application/json", "Content-Type": "application/json"}
               if idem: headers["Idempotency-Key"] = idem
               req = urllib.request.Request("https://stockevents.app/api/v1" + path, headers=headers, method=method, data=json.dumps(body).encode() if body is not None else None)
@@ -33,6 +33,9 @@ jobs:
                       print(method, "HTTP", res.status)
                       return json.loads(raw, parse_float=Decimal) if raw else None
               except urllib.error.HTTPError as e:
+                  if e.code == 409 and allow_conflict:
+                      print("Duplicate request HTTP 409")
+                      return None
                   raise SystemExit(f"{method} HTTP {e.code}; body withheld") from None
           def data(obj):
               return obj["data"] if isinstance(obj, dict) and "data" in obj else obj
@@ -55,14 +58,15 @@ jobs:
           try:
               for direction, amount, label in [(1,100,"deposit"),(-1,25,"withdrawal")]:
                   payload = {"watchlistId":wid,"symbol":"CASH_EUR","date":"2026-12-30T00:00:00Z","change":direction,"price":amount,"priceCurrency":"EUR","toCash":True,"feesAmount":0,"feesPercent":0,"type":"DEFAULT","notes":"ThinkNew synthetic qualification "+label}
-                  key = "thinknew-synthetic-cash-v1-"+label
+                  key = "thinknew-synthetic-cash-v2-"+os.environ["GITHUB_RUN_ID"]+"-"+label
                   obj = data(call("/transactions","POST",payload,key))
                   tid = obj["id"]
                   created.append(tid)
-                  again = data(call("/transactions","POST",payload,key))
-                  if again["id"] != tid:
+                  again = data(call("/transactions","POST",payload,key,allow_conflict=True))
+                  if again is not None and again["id"] != tid:
                       created.append(again["id"])
                       raise SystemExit("Idempotency failed")
+                  assert len(data(call(q))) == len(created), "Duplicate transaction count mismatch"
                   got = data(call("/transactions/"+urllib.parse.quote(tid,safe="")))
                   for field in ("symbol","change","price","priceCurrency","toCash"):
                       assert got.get(field) == payload[field], "Round trip field mismatch: "+field
