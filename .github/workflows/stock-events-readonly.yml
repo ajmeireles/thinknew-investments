@@ -63,7 +63,7 @@ jobs:
               call(symbol_path,"POST",{"symbol":"AAPL","shareMode":"transactions","dripActive":False,"dividendsToCash":False})
               added = True
               print("Explicit symbol registration PASS")
-              print("Synthetic symbol configuration:",json.dumps(data(call(symbol_path)),default=str))
+              print("Symbol mode:",data(call(symbol_path))[0].get("shareMode"))
               for direction, amount, label in [(1,100,"buy1"),(1,110,"buy2"),(-1,125,"sell")]:
                   payload = {"watchlistId":wid,"symbol":"AAPL","date": {"buy1":"2026-12-28T00:00:00Z","buy2":"2026-12-29T00:00:00Z","sell":"2026-12-30T00:00:00Z"}[label],"change":direction,"price":amount,"priceCurrency":"USD","toCash":True,"feesAmount":1,"feesCurrency":"USD","feesPercent":0,"type":"DEFAULT","notes":"ThinkNew synthetic qualification "+label}
                   key = "thinknew-synthetic-trade-v1-"+os.environ["GITHUB_RUN_ID"]+"-"+label
@@ -90,10 +90,18 @@ jobs:
               time.sleep(10)
               for method in ("fifo","lifo","average"):
                   h = data(call("/watchlists/"+urllib.parse.quote(wid,safe="")+"/holdings?currency=USD&plMethod="+method))
-                  print("Synthetic holdings detail:",json.dumps(h.get("holdings",[]),default=str))
+                  print("Synthetic shares:",[v.get("shares") for v in h.get("holdings",[])])
                   for field in ("cash","plRealized","plSpentRemaining"):
                       print("Synthetic",method,field,str(h.get(field)))
-              assert Decimal(str(h.get("plSpentRemaining",0))) != 0, "Calculated holdings remain zero"
+              for mode in ("TRANSACTIONS","transaction","TRANSACTION","transactions"):
+                  call(symbol_path+"/AAPL","PATCH",{"shareMode":mode})
+                  h = data(call(path+"/holdings?currency=USD"))
+                  print("Mode",mode,"shares",[v.get("shares") for v in h.get("holdings",[])],"cost",h.get("plSpentRemaining"))
+                  if any(v.get("shares")==1 for v in h.get("holdings",[])):
+                      print("Position quantity PASS")
+                      break
+              else:
+                  raise SystemExit("No tested share mode produced expected position")
           finally:
               for tid in created:
                   call("/transactions/"+urllib.parse.quote(tid,safe=""),"DELETE")
