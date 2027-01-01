@@ -42,4 +42,4 @@ Institutional homepage → Login → Investments workspace → Sign out → Inst
 
 GitHub Pages uses hash routes during DEV because it is static hosting. A future owned custom domain may replace these with clean server-backed routes. The current DEV build remains synthetic and does not qualify real WorkOS provider invalidation, MFA, cookies or private portfolio access.
 
-The default logout destination is now the public GitHub Pages institutional root (`https://ajmeireles.github.io/thinknew-investments/`). If `VITE_INSTITUTIONAL_SITE_URL` is supplied for a separately qualified environment, it must point to the same owned institutional surface and be registered as an allowed WorkOS logout return URL.
+The default logout destination is now the public GitHub Pages institutional root (`https://ajmeireles.github.io/thinknew-investments/`). The only approved logout destination is this exact root. Other `VITE_INSTITUTIONAL_SITE_URL` values fall back to it. A future domain requires an explicit allowlist change and separate WorkOS redirect qualification.
