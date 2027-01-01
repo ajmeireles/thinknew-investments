@@ -17,6 +17,7 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Import a Trade Republic CSV into an existing portfolio."
     )
+    parser.add_argument("--tenant-id")
     parser.add_argument("--portfolio-id")
     parser.add_argument("--file", required=True, type=Path)
     parser.add_argument(
@@ -53,10 +54,14 @@ def main() -> int:
     if not args.portfolio_id:
         raise SystemExit("--portfolio-id is required unless --dry-run is used")
 
+    if not args.tenant_id:
+        raise SystemExit("--tenant-id is required unless --dry-run is used")
+
     with open_connection() as connection:
         applied_migrations = apply_migrations(connection, args.migrations_dir)
         result = import_trade_republic(
             connection,
+            tenant_id=args.tenant_id,
             portfolio_id=args.portfolio_id,
             source_content=source_content,
             source_filename=args.file.name,
