@@ -47,7 +47,7 @@ Analytical metrics, tax interpretations, reporting policies and future viewer be
 
 ## Next permitted action
 
-Validate the focused PR #17 acceptance remediation using its exact CI logs. Do not start new features or operate on Neon until the independent read-only re-audit is complete.
+Request a final independent read-only re-audit of PR #17, including the remaining checklist and original audit findings. Do not start new features or operate on Neon until that gate is complete.
 
 ## Handoff procedure
 
@@ -57,8 +57,8 @@ At session end, update this checkpoint with the exact commit, changed files, tes
 
 The documentation follows the canonical-record pattern used by ThinkNew CMS. The current set contains 13 documents with distinct responsibilities; reusable infrastructure knowledge remains in the common repositories.
 
-Last executable change validated by CI: `7714a7e8564338b14f83761497a6d6eee3f950dc`.
-Validation run: [53058027456](https://github.com/ajmeireles/thinknew-investments/actions/runs/53058027456) — Ruff passed; 124 unit tests passed with 8 skipped; 11 PostgreSQL integration tests passed. This validates the focused destructive-test remediation.
+Last executable change validated by CI: `2ee9c6604f75079d7a55affb6cadd9121996bb3c`.
+Validation run: [53059656140 / CI #392](https://github.com/ajmeireles/thinknew-investments/actions/runs/53059656140) — Ruff passed (I001 excluded); 138 tests passed and 8 skipped in the regular job; 146 tests passed with zero skips in the full PostgreSQL job. Logs retrieved and associated with the exact executable revision.
 
 Neon remains a private development environment. The schema inventory was verified separately: 27 migrations, 19 public tables and 16 tenant RLS tables. Re-read Neon before every database operation.
 
@@ -75,6 +75,6 @@ The first automatic-discovery run exposed that order dependency: run [5305286984
 
 Process controls are recorded in `CONTRIBUTING.md`: bounded increments, explicit branch targeting, CI-driven test discovery, repeatable Neon operations, non-stale checkpoints and milestone-based independent audits.
 
-## PR #17 acceptance remediation (pending CI)
+## PR #17 acceptance remediation (CI verified)
 
-The read-only review of `71d6edaa34fed303fbb3cede8ea5ee6e177208c6` recovered [CI #391](https://github.com/ajmeireles/thinknew-investments/actions/runs/53058173339): 124 passed, 8 skipped in the regular job; 11 passed in PostgreSQL CI. The calculation-persistence integration test was skipped in the former and absent in the latter. The isolated remediation database also lacked the shared authorization/host gate. This increment applies the common connection guard, uses full-suite PostgreSQL discovery with a no-skip gate, and adds negative tenant-write tests. Its results remain pending until the exact CI logs are checked. No Neon operation, migration change, external synchronization, merge or deployment is included.
+The read-only review of `71d6edaa34fed303fbb3cede8ea5ee6e177208c6` recovered [CI #391](https://github.com/ajmeireles/thinknew-investments/actions/runs/53058173339): 124 passed, 8 skipped in the regular job; 11 passed in PostgreSQL CI. The calculation-persistence integration test was skipped in the former and absent in the latter. The isolated remediation database also lacked the shared authorization/host gate. This increment applies the common connection guard, uses full-suite PostgreSQL discovery with a no-skip gate, and adds negative tenant-write tests. CI #392 passed on the executable revision identified above. The omitted calculation-persistence test now ran successfully; 14 shared-guard tests passed in both jobs, and the child RLS test verified cross-tenant UPDATE and DELETE rejection or invisibility. Cross-tenant INSERT and forwarding through a local proxy are not independently qualified. No Neon operation, migration change, external synchronization, merge or deployment is included.

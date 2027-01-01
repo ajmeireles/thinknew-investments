@@ -4,12 +4,12 @@
 
 This document records the read-only reconciliation of the development PR chain against the `main` baseline. It is a planning and traceability artefact; it does not authorize a merge, branch rewrite, database reset or production deployment.
 
-## Verified references
+## Historical development references (before PR #17)
 
 - Repository: `ajmeireles/thinknew-investments`
 - `main`: `d536a50544cf5300820c54218d0dcb5d06714961`
 - Current development head: `341e62747a7da640482b2abd1a6e03be7669c9bf`
-- Active Draft PR: [#16](https://github.com/ajmeireles/thinknew-investments/pull/16)
+- Historical Draft PR: [#16](https://github.com/ajmeireles/thinknew-investments/pull/16)
 - PR #16 delta from its base: 118 commits, 58 files, 2,276 additions and 601 deletions
 - Full accumulated delta from `main`: 231 commits and 85 files
 
@@ -80,8 +80,8 @@ A candidate may proceed to review only when all of the following are evidenced:
 - [x] The candidate has one explicit parent baseline (`main`) and no dependency on the 16 Draft PR branches.
 - [ ] All required migrations 001–027 are present, ordered and checksum-verifiable.
 - [ ] The canonical documents retain the decisions, limitations and safety boundaries from the historical PRs.
-- [ ] Unit, lint and full-suite PostgreSQL integration checks pass with no integration skips on the latest executable revision.
-- [ ] PostgreSQL destructive setup and temporary database lifecycle are guarded; verify the focused remediation and negative tests in CI.
+- [x] Unit, lint and full-suite PostgreSQL integration checks pass with no integration skips on the latest executable revision (CI #392).
+- [x] PostgreSQL schema reset and temporary database creation require the shared local test-database guard; CI #392 verifies the guard and existing integration paths. Local forwarding/proxy isolation remains an environment assumption.
 - [x] FIFO snapshots distinguish allocations, per-operation remaining lots and final remaining lots.
 - [x] Generic persistence limitations are documented and are not represented as completed functionality.
 - [x] Neon is verified against the candidate without deleting authorized development data.
@@ -91,4 +91,4 @@ A candidate may proceed to review only when all of the following are evidenced:
 
 Prepare a consolidation candidate from the verified development line, preserving migration files and historical PRs. The candidate must be created only after this checklist is used as its acceptance boundary. No merge, production deployment, external synchronization or fiscal certification is authorized by this matrix.
 
-PR #17 acceptance follow-up: CI #391 confirmed the previous executable revision but omitted the calculation-persistence test from the PostgreSQL job. The focused remediation is pending CI. Historical PR classifications above remain evidence; no historical branch is rewritten.
+PR #17 acceptance follow-up: CI #391 confirmed the previous executable revision but omitted the calculation-persistence test from the PostgreSQL job. CI #392 on `2ee9c6604f75079d7a55affb6cadd9121996bb3c` verified 138 passed / 8 skipped in the regular job and 146 passed / zero skipped in PostgreSQL CI. The migration runner was exercised on the disposable database; the persistent Neon checksums were not re-read. Historical PR classifications above remain evidence; no historical branch is rewritten.
