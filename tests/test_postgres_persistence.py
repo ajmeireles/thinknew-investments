@@ -445,6 +445,25 @@ def test_document_persistence_is_transactional_and_idempotent():
                 source_filename=None, source_content=source_content, records=records,
             )
 
+        # Identical provider transaction IDs in another tenant/account are independent.
+        independent_portfolio = connection.execute(
+            """
+            INSERT INTO portfolios (
+                tenant_id, broker_id, external_account_id, display_name,
+                base_currency, subject_id, financial_account_id
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id
+            """,
+            (second_tenant_id, broker_id, "account-001", "Independent portfolio",
+             "EUR", second_subject_id, second_account_id),
+        ).fetchone()[0]
+        independent = persist_document(
+            connection, tenant_id=str(second_tenant_id),
+            portfolio_id=str(independent_portfolio), source_format="trade_republic",
+            source_filename=None, source_content=b"independent synthetic export",
+            records=[records[0]],
+        )
+        assert independent["event_count"] == 1
+
         reversed_result = reverse_document(
             connection,
             source_document_id=first["source_document_id"],
@@ -502,4 +521,4 @@ def test_document_persistence_is_transactional_and_idempotent():
         ) == 1
         assert connection.execute(
             "SELECT count(*) FROM source_documents"
-        ).fetchone() == (5,)
+        ).fetchone() == (6,)
