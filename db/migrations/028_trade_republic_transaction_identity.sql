@@ -61,3 +61,40 @@ WHERE e.portfolio_id = p.id AND e.source_record_id = s.id
 CREATE UNIQUE INDEX financial_events_trade_republic_active_identity
 ON financial_events (trade_republic_account_id, source_transaction_id)
 WHERE trade_republic_account_id IS NOT NULL AND status <> 'VOIDED';
+
+-- Freeze identity-bearing provenance once a Trade Republic event references it.
+CREATE FUNCTION protect_trade_republic_provenance()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_TABLE_NAME = 'portfolios' THEN
+        IF NEW.financial_account_id IS DISTINCT FROM OLD.financial_account_id
+           AND EXISTS (SELECT 1 FROM financial_events
+                       WHERE portfolio_id = OLD.id AND trade_republic_account_id IS NOT NULL) THEN
+            RAISE EXCEPTION 'Trade Republic account provenance is immutable';
+        END IF;
+    ELSIF TG_TABLE_NAME = 'source_records' THEN
+        IF (NEW.source_document_id IS DISTINCT FROM OLD.source_document_id
+            OR NEW.source_transaction_id IS DISTINCT FROM OLD.source_transaction_id)
+           AND EXISTS (SELECT 1 FROM financial_events
+                       WHERE source_record_id = OLD.id AND trade_republic_account_id IS NOT NULL) THEN
+            RAISE EXCEPTION 'Trade Republic source provenance is immutable';
+        END IF;
+    ELSIF TG_TABLE_NAME = 'source_documents' THEN
+        IF (NEW.portfolio_id IS DISTINCT FROM OLD.portfolio_id
+            OR NEW.source_format IS DISTINCT FROM OLD.source_format)
+           AND EXISTS (SELECT 1 FROM financial_events e JOIN source_records s
+                       ON s.id = e.source_record_id WHERE s.source_document_id = OLD.id
+                       AND e.trade_republic_account_id IS NOT NULL) THEN
+            RAISE EXCEPTION 'Trade Republic document provenance is immutable';
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER protect_trade_republic_portfolio
+BEFORE UPDATE ON portfolios FOR EACH ROW EXECUTE FUNCTION protect_trade_republic_provenance();
+CREATE TRIGGER protect_trade_republic_source
+BEFORE UPDATE ON source_records FOR EACH ROW EXECUTE FUNCTION protect_trade_republic_provenance();
+CREATE TRIGGER protect_trade_republic_document
+BEFORE UPDATE ON source_documents FOR EACH ROW EXECUTE FUNCTION protect_trade_republic_provenance();
