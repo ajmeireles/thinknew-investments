@@ -32,6 +32,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -50,6 +53,17 @@ jobs:
         run: |
           python scripts/export_openapi.py "$RUNNER_TEMP/api-reference"
           diff -u docs/api/openapi.json "$RUNNER_TEMP/api-reference/openapi.json"
+      - name: Review existing API contract changes
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git cat-file -e "$BASE_SHA:docs/api/openapi.json" 2>/dev/null; then
+            git show "$BASE_SHA:docs/api/openapi.json" > "$RUNNER_TEMP/base-openapi.json"
+            python scripts/check_api_compatibility.py "$RUNNER_TEMP/base-openapi.json" docs/api/openapi.json
+          else
+            echo "Initial tracked contract baseline; historical comparison requires review."
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: backend-api-reference
