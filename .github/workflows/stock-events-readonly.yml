@@ -155,15 +155,24 @@ jobs:
               require(p.returncode==0,"Dividend source read failed")
               annual=json.loads(p.stdout)
               require(sum(x["n"] for x in annual)==74,"Dividend source count changed")
-              for row in annual:
+              registered=items(api("/watchlists/"+urllib.parse.quote(wid,safe="")+"/symbols"),"symbols")
+              expected=set(symbols.values())
+              selected=[s for s in registered if s.get("symbol") in expected]
+              print("Tax settings present:",sum(s.get("dividendTax") is not None for s in selected),"of",len(selected),flush=True)
+              print("Tax settings equal 28 or 0.28:",sum(str(s.get("dividendTax")) in ("28","28.0","0.28") for s in selected),flush=True)
+              views=[]
+              for row in annual+[{"year":2027,"gross":"0","net":"0"}]:
                   h=api("/watchlists/"+urllib.parse.quote(wid,safe="")+"/dividends?year="+str(row["year"]))
                   if isinstance(h,dict) and isinstance(h.get("data"),dict): h=h["data"]
                   require(isinstance(h,dict) and isinstance(h.get("positions"),list),"Dividend response shape")
                   require(h.get("currency")=="EUR","Dividend currency mismatch")
                   amounts=[D(str(x["amount"])) for x in h["positions"] if x.get("symbol") in set(symbols.values())]
                   total=sum(amounts,D(0))
+                  views.append({x.get("symbol"):(x.get("amount"),x.get("shares")) for x in h["positions"] if x.get("symbol") in expected})
+                  print("Year",row["year"],"position count",len(views[-1]),"shares equal current trade quantities",sum(D(str(x.get("shares") or 0))==sum((D(str(v[1]["change"])) for v in payloads.values() if v[1]["symbol"]==x.get("symbol")),D(0)) for x in h["positions"] if x.get("symbol") in expected),flush=True)
                   print("Annual comparison",row["year"],"gross match to cent",total.quantize(D(".01"))==D(row["gross"]).quantize(D(".01")),"net match to cent",total.quantize(D(".01"))==D(row["net"]).quantize(D(".01")),flush=True)
                   print("Uniform 28 percent comparison",row["year"],"match to cent",total.quantize(D(".01"))==(D(row["gross"])*D(".72")).quantize(D(".01")),flush=True)
+              print("Annual views identical across all years:",all(v==views[0] for v in views),flush=True)
               print("Dividend comparison completed without external writes PASS",flush=True)
           except SafeFailure as exc:
               print("Transfer stopped at "+stage+": "+str(exc),flush=True)
