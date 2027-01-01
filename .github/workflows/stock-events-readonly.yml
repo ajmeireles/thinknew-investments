@@ -36,7 +36,7 @@ jobs:
               cmd=["psql",os.environ["NEON_DATABASE_URL"],"-X","-qAt","-v","ON_ERROR_STOP=1","-v","tenant="+tenant,"-v","portfolio="+portfolio]
               query=r"""BEGIN READ ONLY;
           SELECT set_config('app.tenant_id', :'tenant', true) AS tenant_context \gset
-          SELECT json_build_object('buy',count(*) FILTER(WHERE e.event_type='BUY'),'sell', count(*) FILTER(WHERE e.event_type='SELL'),'isins',json_agg(DISTINCT i.isin),'invalid',count(*) FILTER(WHERE e.trade_date IS NULL OR e.quantity IS NULL OR e.quantity <= 0 OR e.unit_price IS NULL OR e.unit_price <= 0 OR e.currency <> 'EUR' OR e.currency IS NULL OR e.fee_amount < 0))
+          SELECT json_build_object('buy',count(*) FILTER(WHERE e.event_type='BUY'),'sell', count(*) FILTER(WHERE e.event_type='SELL'),'isins',json_agg(DISTINCT i.isin),'invalid',count(*) FILTER(WHERE e.trade_date IS NULL OR e.quantity IS NULL OR (e.event_type='BUY' AND e.quantity <= 0) OR (e.event_type='SELL' AND e.quantity >= 0) OR e.unit_price IS NULL OR e.unit_price <= 0 OR e.currency <> 'EUR' OR e.currency IS NULL OR e.fee_amount < 0))
           FROM public.financial_events e JOIN public.instruments i ON i.id=e.instrument_id
           WHERE e.portfolio_id=:'portfolio'::uuid AND e.status='POSTED' AND e.event_type IN ('BUY','SELL');
           COMMIT;"""
