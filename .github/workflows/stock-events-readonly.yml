@@ -1,113 +1,39 @@
-name: Stock Events calculated holdings qualification
+name: Stock Events public documentation review
 on:
   push:
     branches: [test/stock-events-readonly]
     paths: [.github/workflows/stock-events-readonly.yml]
 permissions: {}
-concurrency:
-  group: stock-events-test-watchlist
-  cancel-in-progress: false
 jobs:
-  qualify:
+  docs:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 3
     steps:
-      - name: Verify isolated watchlist and synthetic cash round trip
-        env:
-          STOCK_EVENTS_API_KEY: ${{ secrets.STOCK_EVENTS_API_KEY }}
+      - name: Retrieve public API documentation without credentials
         run: |
           python - <<'PY'
-          import os, json, urllib.request, urllib.parse, urllib.error
-          from decimal import Decimal
-          class NoRedirect(urllib.request.HTTPRedirectHandler):
-              def redirect_request(self, *args, **kwargs):
-                  return None
-          opener = urllib.request.build_opener(NoRedirect())
-          def call(path, method="GET", body=None, idem=None, allow_conflict=False):
-              headers = {"Authorization": "Bearer " + os.environ["STOCK_EVENTS_API_KEY"], "Accept": "application/json", "Content-Type": "application/json"}
-              if idem: headers["Idempotency-Key"] = idem
-              req = urllib.request.Request("https://stockevents.app/api/v1" + path, headers=headers, method=method, data=json.dumps(body).encode() if body is not None else None)
+          import urllib.request
+          from html.parser import HTMLParser
+          from urllib.parse import urljoin
+          base="https://stockevents.app/pt/docs/api"
+          class Parser(HTMLParser):
+              def handle_starttag(self,tag,attrs):
+                  a=dict(attrs)
+                  if tag in ("script","link","iframe","redoc","scalar-api-reference"):
+                      print(tag,{k:v for k,v in a.items() if k in ("src","href","spec-url","data-url","id","type","rel")})
+          for url in (base,"https://stockevents.app/api/v1/openapi.yaml"):
               try:
-                  with opener.open(req, timeout=20) as res:
-                      raw = res.read()
-                      print(method, "HTTP", res.status)
-                      return json.loads(raw, parse_float=Decimal) if raw else None
-              except urllib.error.HTTPError as e:
-                  if e.code == 409 and allow_conflict:
-                      print("Duplicate request HTTP 409")
-                      return None
-                  raise SystemExit(f"{method} HTTP {e.code}; body withheld") from None
-          def data(obj):
-              return obj["data"] if isinstance(obj, dict) and "data" in obj else obj
-          ws = [w for w in data(call("/watchlists")) if w.get("name") == "Teste - TR" and not w.get("isDeleted")]
-          assert len(ws) == 1, "Target not unique"
-          w = ws[0]
-          wid = w["id"]
-          path = "/watchlists/"+urllib.parse.quote(wid,safe="")
-          detail = data(call(path))
-          assert detail.get("id") == wid and detail.get("name") == "Teste - TR", "Target mismatch"
-          if detail.get("share") is not False or detail.get("inCombinedView") is not False or detail.get("currency") != "EUR":
-              call(path,"PATCH",{"share":False,"inCombinedView":False,"currency":"EUR"})
-          w = data(call(path))
-          assert w.get("share") is False and w.get("inCombinedView") is False and w.get("currency") == "EUR", "Isolation settings not verified"
-          q = "/transactions?" + urllib.parse.urlencode({"watchlistId":wid})
-          assert data(call(q)) == [], "Target not empty; stop before writes"
-          print("Private empty test watchlist verified")
-          print("EUR configured:", w.get("currency") == "EUR")
-          created = []
-          symbol_path = path+"/symbols"
-          symbols = data(call(symbol_path))
-          assert not symbols, "Existing symbols; stop before writes"
-          added = False
-          try:
-              call(symbol_path,"POST",{"symbol":"AAPL","shareMode":"transactions","dripActive":False,"dividendsToCash":False})
-              added = True
-              print("Explicit symbol registration PASS")
-              print("Symbol mode:",data(call(symbol_path))[0].get("shareMode"))
-              for direction, amount, label in [(1,100,"buy1"),(1,110,"buy2"),(-1,125,"sell")]:
-                  payload = {"watchlistId":wid,"symbol":"AAPL","date": {"buy1":"2026-12-28T00:00:00Z","buy2":"2026-12-29T00:00:00Z","sell":"2026-12-30T00:00:00Z"}[label],"change":direction,"price":amount,"priceCurrency":"USD","toCash":True,"feesAmount":1,"feesCurrency":"USD","feesPercent":0,"type":"DEFAULT","notes":"ThinkNew synthetic qualification "+label}
-                  key = "thinknew-synthetic-trade-v1-"+os.environ["GITHUB_RUN_ID"]+"-"+label
-                  obj = data(call("/transactions","POST",payload,key))
-                  tid = obj["id"]
-                  created.append(tid)
-                  again = data(call("/transactions","POST",payload,key,allow_conflict=True))
-                  if again is not None and again["id"] != tid:
-                      created.append(again["id"])
-                      raise SystemExit("Idempotency failed")
-                  assert len(data(call(q))) == len(created), "Duplicate transaction count mismatch"
-                  got = data(call("/transactions/"+urllib.parse.quote(tid,safe="")))
-                  for field in ("symbol","change","price","priceCurrency","toCash","feesAmount","feesCurrency"):
-                      assert got.get(field) == payload[field], "Round trip field mismatch: "+field
-                  print(label, "round trip and idempotency PASS")
-              rows = data(call(q))
-              assert len(rows)==3, "Unexpected transaction count"
-              assert sum(Decimal(str(t["change"])) for t in rows)==1
-              assert sum(-Decimal(str(t["change"]))*Decimal(str(t["price"]))-Decimal(str(t["feesAmount"])) for t in rows)==-88
-              print("Trade quantity and cash-flow reconciliation PASS")
-              holdings = data(call("/watchlists/"+urllib.parse.quote(wid,safe="")+"/holdings?currency=USD"))
-              print("Holdings response keys:", sorted(holdings.keys()) if isinstance(holdings,dict) else "list")
-              import time
-              time.sleep(10)
-              for method in ("fifo","lifo","average"):
-                  h = data(call("/watchlists/"+urllib.parse.quote(wid,safe="")+"/holdings?currency=USD&plMethod="+method))
-                  print("Synthetic shares:",[v.get("shares") for v in h.get("holdings",[])])
-                  for field in ("cash","plRealized","plSpentRemaining"):
-                      print("Synthetic",method,field,str(h.get(field)))
-              for mode in ("TRANSACTIONS","transaction","TRANSACTION","transactions"):
-                  call(symbol_path+"/AAPL","PATCH",{"shareMode":mode})
-                  h = data(call(path+"/holdings?currency=USD"))
-                  print("Mode",mode,"shares",[v.get("shares") for v in h.get("holdings",[])],"cost",h.get("plSpentRemaining"))
-                  if any(v.get("shares")==1 for v in h.get("holdings",[])):
-                      print("Position quantity PASS")
-                      break
-              else:
-                  raise SystemExit("No tested share mode produced expected position")
-          finally:
-              for tid in created:
-                  call("/transactions/"+urllib.parse.quote(tid,safe=""),"DELETE")
-              if added:
-                  call(symbol_path+"/AAPL","DELETE")
-              assert data(call(q)) == [], "Cleanup incomplete"
-              assert not data(call(symbol_path)), "Symbol cleanup incomplete"
-              print("Synthetic transaction cleanup PASS")
+                  with urllib.request.urlopen(url,timeout=20) as res:
+                      s=res.read().decode()
+                      print("PUBLIC",url,res.status,len(s))
+                      if url==base:
+                          Parser().feed(s)
+                          for line in s.splitlines():
+                              if any(k in line.lower() for k in ("openapi","swagger","scalar","redoc")):
+                                  print(line[:2000])
+                      else:
+                          print(s)
+              except Exception as e:
+                  print(type(e).__name__,str(e))
+                  raise
           PY
