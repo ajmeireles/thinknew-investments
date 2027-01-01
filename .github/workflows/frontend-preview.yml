@@ -58,6 +58,8 @@ jobs:
           mkdir -p "$tool_dir"
           npm install --prefix "$tool_dir" --save-exact --ignore-scripts --no-fund --no-audit openapi-typescript@7.8.0
           npm audit --prefix "$tool_dir" --audit-level=high
+          npm ls --prefix "$tool_dir" --all --json > "$tool_dir/dependency-tree.json"
+          npm query --prefix "$tool_dir" "*" > "$tool_dir/dependency-metadata.json"
           generator="$tool_dir/node_modules/.bin/openapi-typescript"
           "$generator" "$RUNNER_TEMP/openapi.json" -o "$tool_dir/contract.ts"
           "$generator" "$RUNNER_TEMP/openapi.json" -o "$tool_dir/repeated.ts"
@@ -71,6 +73,17 @@ jobs:
           EOF
           ./node_modules/.bin/tsc --strict --noEmit --skipLibCheck "$tool_dir/contract-check.ts"
           cp "$tool_dir/contract.ts" src/features/api/contract.generated.ts
+      - name: Preserve candidate dependency resolution
+        uses: actions/upload-artifact@v4
+        with:
+          name: openapi-tooling-evidence
+          path: |
+            ${{ runner.temp }}/openapi-tooling/package.json
+            ${{ runner.temp }}/openapi-tooling/package-lock.json
+            ${{ runner.temp }}/openapi-tooling/dependency-tree.json
+            ${{ runner.temp }}/openapi-tooling/dependency-metadata.json
+          retention-days: 7
+          if-no-files-found: error
       - name: Build unconfigured public preview
         if: github.event_name == 'pull_request'
         env:
