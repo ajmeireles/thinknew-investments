@@ -28,6 +28,14 @@ try {
   await page.getByText("No matching instruments.").waitFor();
   await search.fill("");
   await page.getByText("6 of 6", { exact: true }).waitFor();
+  for (const [ticker, charges, policy] of [["FTWD","0.15%","Quarterly"],["JGPI","0.35%","Monthly"],["JEIP","0.35%","Monthly"],["JEQP","0.35%","Monthly"],["VGWD","0.29%","Quarterly"],["FGEQ","0.40%","Quarterly"]]) {
+    const row = page.getByRole("row").filter({has: page.getByRole("cell", {name:ticker,exact:true})});
+    await row.getByRole("cell",{name:charges,exact:true}).waitFor();
+    await row.getByRole("cell",{name:policy,exact:true}).waitFor();
+    await row.getByRole("cell",{name:"2027-01-01",exact:true}).waitFor();
+    await row.getByText("Provisional — exact issuer document pending",{exact:true}).waitFor();
+    assert.match(await row.getByRole("link",{name:"Issuer",exact:true}).getAttribute("href"), /^https:\/\//);
+  }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("link", { name: "Overview", exact: true }).click();
   await page.getByRole("heading", { name: "Investment overview" }).waitFor();
