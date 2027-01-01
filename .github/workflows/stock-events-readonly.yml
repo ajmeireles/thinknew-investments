@@ -1,4 +1,4 @@
-name: Stock Events dividend cleanup and read-only evidence
+name: Stock Events automatic dividend qualification
 on:
   push:
     branches: [test/stock-events-readonly]
@@ -47,20 +47,23 @@ jobs:
           assert w.get("share") is False and w.get("inCombinedView") is False
           q="/transactions?"+urllib.parse.urlencode({"watchlistId":wid})
           rows=data(call(q))
-          bad=[t for t in rows if t.get("notes")=="ThinkNew synthetic qualification dividend" and t.get("symbol")=="AAPL" and t.get("type")=="DIVIDEND"]
-          assert len(rows)==5 and len(bad)==1
-          call("/transactions/"+urllib.parse.quote(bad[0]["id"],safe=""),"DELETE")
+          assert len(rows)==4 and all(str(t.get("notes","")).startswith("ThinkNew synthetic qualification") for t in rows)
+          symbols=data(call(path+"/symbols"))
+          assert {s["symbol"] for s in symbols}=={"AAPL","CASH_USD"}
+          call(path+"/symbols/AAPL","PATCH",{"dividendsToCash":True,"dripActive":False})
+          s=next(s for s in data(call(path+"/symbols")) if s["symbol"]=="AAPL")
+          assert s.get("dividendsToCash") is True and s.get("dripActive") is False
+          print("Automatic dividends to cash enabled PASS")
+          # Move only the synthetic trade dates before historical dividend eligibility dates.
+          dates={"buy1":"2026-01-05T00:00:00Z","buy2":"2026-01-06T00:00:00Z","sell":"2026-12-30T00:00:00Z"}
+          for t in rows:
+              label=t["notes"].removeprefix("ThinkNew synthetic qualification ")
+              if label in dates:
+                  call("/transactions/"+urllib.parse.quote(t["id"],safe=""),"PATCH",{"date":dates[label]})
           h=data(call(path+"/holdings?currency=USD"))
-          assert Decimal(str(h.get("cash")))==912
+          print("Synthetic cash after automatic dividends:",h.get("cash"))
           assert any(v.get("symbol")=="AAPL" and v.get("shares")==1 for v in h.get("holdings",[]))
-          print("Synthetic dividend cleanup PASS")
-          from collections import Counter
-          shapes=Counter()
-          for w in data(call("/watchlists")):
-              if w.get("isDeleted") or w["id"]==wid: continue
-              for t in data(call("/transactions?"+urllib.parse.urlencode({"watchlistId":w["id"]}))):
-                  if str(t.get("type","")).upper()=="DIVIDEND":
-                      change=t.get("change")
-                      shapes[(str(t.get("type")), "zero" if change==0 else "positive" if change and change>0 else "other",t.get("toCash") is True)]+=1
-          print("Observed dividend encoding patterns:",list(shapes.keys()))
+          d=data(call(path+"/dividends?year=2026"))
+          print("Synthetic dividends view:",json.dumps(d,default=str)[:12000])
+          assert Decimal(str(h.get("cash")))>912,"Automatic dividend cash not confirmed"
           PY
