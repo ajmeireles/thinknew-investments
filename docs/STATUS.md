@@ -31,6 +31,10 @@ Static public reference metadata only; not holdings, prices or authenticated API
 
 The PO authorized displaying available charges and distribution policies without waiting for perfect freshness. All six values are provisional until exact issuer documents and document dates are recorded. Issuer landing pages are navigation aids, not documentary proof. Review date is the catalogue review date, not the document effective date. Maintain each record in frontend/src/pages/Catalogue.tsx through a reviewed PR: compare the exact share-class ISIN against issuer documents, record the document URL and effective date, update the value and qualification together, and adjust browser expectations. Review when an issuer announces changes or before relying on the values. No automated refresh, live pricing or actual dividend calculation is implemented. Portfolio data remains synthetic.
 
+## Frontend acceptance gate (PR #40)
+
+Before requesting PO acceptance, each frontend increment must identify user journeys, expected observable results, synthetic fixtures, unavailable capabilities and limitations. Exercise changed journeys in Chromium against the built application; include negative and reset paths where applicable. Retain revision-linked screenshots and acceptance report in the frontend-acceptance Actions artifact (seven-day retention). Review the evidence before requesting merge authorization. After authorized DEV deployment, verify the deployed application and record the result before delivery. A successful build, screenshot capture or deployment alone does not establish functional or visual acceptance. Missing evidence or failed required checks blocks delivery; unavailable capabilities must not be presented as working. The current overview is static and CSV import is disabled. Catalogue search is interactive. No persistence or live financial calculations are qualified. This increment automates local browser evidence only; visual review and deployed-site verification remain separate steps.
+
 ## Next
 
 1. Qualify instrument catalogue and authenticated read-only API; preserve existing ledger and migrations.
