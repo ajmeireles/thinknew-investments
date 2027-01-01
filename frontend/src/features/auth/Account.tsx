@@ -1,10 +1,11 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { AuthKitProvider, useAuth } from "@workos-inc/authkit-react";
-import { appRedirectUri, parseClientId } from "./config";
+import { appRedirectUri, institutionalSiteUrl, parseClientId } from "./config";
 import { checkSession, sessionApiEnabled } from "./session";
 
 const clientId = parseClientId(import.meta.env.VITE_WORKOS_CLIENT_ID);
 const redirectUri = appRedirectUri(window.location.origin, import.meta.env.BASE_URL);
+const logoutReturnTo = institutionalSiteUrl(import.meta.env.VITE_INSTITUTIONAL_SITE_URL);
 const apiEnabled = sessionApiEnabled(import.meta.env.VITE_SESSION_API_ENABLED, window.location.origin);
 const supportedMethods = new Set(["Password", "MagicAuth", "Passkey", "GoogleOAuth", "MicrosoftOAuth", "AppleOAuth"]);
 const callback = new URLSearchParams(window.location.search);
@@ -83,7 +84,7 @@ function AccountSession({ children, expired }: { children: ReactNode; expired: b
     pending, error, apiResult,
     signIn: () => void start(() => signIn()),
     signUp: () => void start(() => signUp()),
-    signOut: () => void start(() => signOut({returnTo: redirectUri}), true),
+    signOut: () => void start(() => signOut({returnTo: logoutReturnTo}), true),
     retry: apiEnabled && subject ? () => setAttempt(value => value + 1) : undefined,
   }}>{children}</AccountContext.Provider>;
 }
