@@ -47,3 +47,13 @@ def test_sensitive_change_with_review_declaration():
 
 def test_non_sensitive_change():
     assert validate(valid_body(), ["frontend/src/styles.css"]) == []
+
+
+def test_git_nul_separated_paths(tmp_path):
+    path = tmp_path / "paths"
+    path.write_bytes(bytes([0]).join([
+        b"README.md", b"src/investment_ledger/fifo_events.py", b""
+    ]))
+    paths = checker["read_changed_paths"](path)
+    assert paths == ["README.md", "src/investment_ledger/fifo_events.py"]
+    assert validate(valid_body(), paths)

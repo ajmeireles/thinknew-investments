@@ -10,6 +10,11 @@ SECTIONS = (
 )
 
 
+def read_changed_paths(path: Path) -> list[str]:
+    return [entry.decode("utf-8", errors="replace")
+            for entry in path.read_bytes().split(bytes([0])) if entry]
+
+
 def sensitive_paths(paths: list[str]) -> list[str]:
     prefixes = (".github/", "migrations/", "src/investment_ledger/",
                 "frontend/src/features/auth/")
@@ -43,7 +48,7 @@ def validate(body: str, paths: list[str] | None = None) -> list[str]:
 
 if __name__ == "__main__":
     event = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-    paths = Path(sys.argv[2]).read_bytes().decode("utf-8", errors="replace").split("\\0")
+    paths = read_changed_paths(Path(sys.argv[2]))
     for path in sensitive_paths(paths):
         print(f"Sensitive path: {path!r}")
     errors = validate(event["pull_request"].get("body") or "", paths)
