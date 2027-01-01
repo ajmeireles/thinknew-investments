@@ -1,4 +1,4 @@
-name: Private Stock Events BUY SELL transfer
+name: Private Stock Events holdings activation
 on:
   push:
     branches: [test/stock-events-readonly]
@@ -143,21 +143,28 @@ jobs:
                       found[note]=t
                   return found
               found=existing()
-              stage="transfer"
-              for note,(key,payload) in payloads.items():
-                  if note in found: continue
-                  api("/transactions",payload,key)
-                  sent+=1
-                  if sent==1:
-                      stage="first transaction verification"
-                      confirmed=existing()
-                      require(note in confirmed,"First transaction not visible")
-                      stage="transfer"
-                  time.sleep(0.10)
-              stage="final reconciliation"
-              found=existing()
-              require(set(found)==set(payloads),"Final remote marker set differs")
-              print("BUY/SELL transfer and full remote reconciliation PASS",flush=True)
+              require(set(found)==set(payloads),"Existing trades incomplete")
+              require(dest[0].get("share") is False and dest[0].get("inCombinedView") is False,"Destination privacy")
+              stage="symbol registration"
+              sp="/watchlists/"+urllib.parse.quote(wid,safe="")+"/symbols"
+              expected=set(symbols.values())
+              require(len(expected)==7,"Symbol mapping collision")
+              current=items(api(sp),"symbols")
+              require(all(s.get("symbol") in expected for s in current),"Unexpected existing symbol")
+              require(all(s.get("shareMode")=="Transactions" for s in current),"Existing symbol mode mismatch")
+              for symbol in sorted(expected-{s["symbol"] for s in current}):
+                  api(sp,{"symbol":symbol,"shareMode":"Transactions"},hashlib.sha256((wid+":"+symbol+":registration").encode()).hexdigest())
+              current=items(api(sp),"symbols")
+              require(len(current)==7 and {s["symbol"] for s in current}==expected and all(s.get("shareMode")=="Transactions" for s in current),"Symbol registration mismatch")
+              print("Seven transaction-mode instruments verified PASS",flush=True)
+              stage="holdings verification"
+              h=api("/watchlists/"+urllib.parse.quote(wid,safe="")+"/holdings?currency=EUR")
+              if isinstance(h,dict) and isinstance(h.get("data"),dict): h=h["data"]
+              require(isinstance(h,dict) and isinstance(h.get("holdings"),list),"Holdings response shape")
+              print("Holdings entries:",len(h["holdings"]),flush=True)
+              require(len(h["holdings"])>0,"Holdings still empty")
+              require(set(existing())==set(payloads),"Transactions changed")
+              print("Existing 171 trades preserved; holdings nonempty PASS",flush=True)
           except SafeFailure as exc:
               print("Transfer stopped at "+stage+": "+str(exc),flush=True)
               print("Remote may contain partial results; reconcile before retry.",flush=True)
