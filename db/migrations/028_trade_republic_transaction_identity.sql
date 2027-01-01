@@ -10,10 +10,22 @@ DECLARE
     documentary_id text;
     account_id uuid;
 BEGIN
+    IF TG_OP = 'UPDATE' THEN
+        IF OLD.trade_republic_account_id IS NOT NULL AND (
+            NEW.portfolio_id IS DISTINCT FROM OLD.portfolio_id
+            OR NEW.source_record_id IS DISTINCT FROM OLD.source_record_id
+            OR NEW.source_transaction_id IS DISTINCT FROM OLD.source_transaction_id
+        ) THEN
+            RAISE EXCEPTION 'Trade Republic transaction identity is immutable';
+        END IF;
+    END IF;
     SELECT d.source_format, s.source_transaction_id
       INTO provider_format, documentary_id
       FROM source_records s JOIN source_documents d ON d.id = s.source_document_id
       WHERE s.id = NEW.source_record_id AND d.portfolio_id = NEW.portfolio_id;
+    IF NEW.source_record_id IS NOT NULL AND NOT FOUND THEN
+        RAISE EXCEPTION 'Source record does not belong to event portfolio';
+    END IF;
     IF provider_format IN ('trade_republic', 'trade_republic_csv') THEN
         SELECT financial_account_id INTO account_id FROM portfolios
           WHERE id = NEW.portfolio_id;
@@ -25,6 +37,12 @@ BEGIN
         NEW.trade_republic_account_id := account_id;
     ELSE
         NEW.trade_republic_account_id := NULL;
+    END IF;
+    IF TG_OP = 'UPDATE' THEN
+        IF OLD.trade_republic_account_id IS NOT NULL
+           AND NEW.trade_republic_account_id IS DISTINCT FROM OLD.trade_republic_account_id THEN
+            RAISE EXCEPTION 'Trade Republic account identity is immutable';
+        END IF;
     END IF;
     RETURN NEW;
 END;
