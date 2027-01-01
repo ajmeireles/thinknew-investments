@@ -35,10 +35,16 @@ jobs:
       - name: Dependency audit (high and critical gate)
         run: npm audit --audit-level=high
       - run: npm test
-      - run: npm run build
+      - name: Build unconfigured public preview
+        if: github.event_name == 'pull_request'
         env:
-          # Keep pull-request builds unconfigured; inject only the public staging client ID on main/dispatch.
-          VITE_WORKOS_CLIENT_ID: ${{ github.event_name == 'pull_request' && '' || vars.WORKOS_CLIENT_ID }}
+          VITE_WORKOS_CLIENT_ID: ''
+        run: npm run build
+      - name: Build configured DEV preview
+        if: github.event_name != 'pull_request'
+        env:
+          VITE_WORKOS_CLIENT_ID: ${{ vars.WORKOS_CLIENT_ID }}
+        run: npm run build
       - name: Build isolated authentication test fixture
         env:
           VITE_WORKOS_CLIENT_ID: client_TESTONLY123
