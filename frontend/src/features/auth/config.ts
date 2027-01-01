@@ -1,4 +1,4 @@
-const defaultInstitutionalSite = "https://thinknew-financial-historical-layout-preview-20270101.fantasticroot65.chatgpt.site/";
+const defaultInstitutionalSite = "https://ajmeireles.github.io/thinknew-investments/";
 
 export function parseClientId(value: unknown): string | null {
   return typeof value === "string" && /^client_[A-Za-z0-9]+$/.test(value) ? value : null;
