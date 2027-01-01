@@ -1,48 +1,34 @@
-name: Stock Events public documentation review
+name: Stock Events read-only configuration discovery
 on:
   push:
     branches: [test/stock-events-readonly]
     paths: [.github/workflows/stock-events-readonly.yml]
 permissions: {}
 jobs:
-  docs:
+  inspect:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Retrieve public API documentation without credentials
+      - name: Discover existing share mode values without exposing portfolio data
+        env:
+          STOCK_EVENTS_API_KEY: ${{ secrets.STOCK_EVENTS_API_KEY }}
         run: |
           python - <<'PY'
-          import urllib.request, gzip
-          from html.parser import HTMLParser
-          from urllib.parse import urljoin
-          base="https://stockevents.app/pt/docs/api"
-          class Parser(HTMLParser):
-              def handle_data(self,value):
-                  value=value.strip()
-                  if value and any(k in value.lower() for k in ("sharemode","plmethod","transactions","transações","fifo","curl","holdings","posição","posições","simple")):
-                      print("DOC",value[:12000])
-              def handle_starttag(self,tag,attrs):
-                  a=dict(attrs)
-                  if tag in ("script","link","iframe","redoc","scalar-api-reference"):
-                      print(tag,{k:v for k,v in a.items() if k in ("src","href","spec-url","data-url","id","type","rel")})
-          for url in (base,"https://stockevents.app/api/v1/openapi.yaml"):
-              try:
-                  with urllib.request.urlopen(url,timeout=20) as res:
-                      raw=res.read()
-                      s=(gzip.decompress(raw) if raw.startswith(bytes([31,139])) else raw).decode('utf-8')
-                      print("PUBLIC",url,res.status,len(s))
-                      if url==base:
-                          Parser().feed(s)
-                          import re
-                          print("HTML prefix",s[:1500])
-                          for m in re.finditer(r"(?i)openapi|swagger|scalar|redoc|iframe|sharemode|plmethod|api-reference",s):
-                              print("REFERENCE",s[max(0,m.start()-120):m.end()+180])
-                          for line in []:
-                              if any(k in line.lower() for k in ("openapi","swagger","scalar","redoc")):
-                                  print(line[:2000])
-                      else:
-                          print("OpenAPI retrieved")
-              except Exception as e:
-                  print(type(e).__name__,str(e))
-                  continue
+          import os,json,urllib.request,urllib.parse,re
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          opener=urllib.request.build_opener(NoRedirect())
+          def get(path):
+              req=urllib.request.Request("https://stockevents.app/api/v1"+path,headers={"Authorization":"Bearer "+os.environ["STOCK_EVENTS_API_KEY"],"Accept":"application/json"})
+              with opener.open(req,timeout=15) as res:
+                  obj=json.load(res)
+                  return obj.get("data",obj) if isinstance(obj,dict) else obj
+          modes=set()
+          for w in get("/watchlists"):
+              if w.get("isDeleted"): continue
+              for s in get("/watchlists/"+urllib.parse.quote(w["id"],safe="")+"/symbols"):
+                  mode=s.get("shareMode")
+                  if isinstance(mode,str) and re.fullmatch(r"[A-Za-z_]{1,32}",mode):
+                      modes.add(mode)
+          print("Observed configuration enum values:",sorted(modes))
           PY
