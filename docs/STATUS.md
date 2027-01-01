@@ -69,3 +69,9 @@ Next: after exact-revision CI, browser evidence and independent security review,
 ## API documentation priority (2027-01-01)
 
 PR #50 merged at `1f357c43b79d494894734d9bb7a9ef4fe94d4715`; backend and Pages CI passed. PO prioritizes automated API documentation and historical traceability before login/logout UX and operational API hosting. See [API contract](API_CONTRACT.md). Historical reconstruction and durable snapshot qualification remain pending. No new operational authorization.
+
+## Institutional journey stabilization (2027-01-01)
+
+PRs #51, #53, #54 and #55 are integrated. Main baseline at stabilization start: `d92c68db1b7efe3b97b05b103b7b27ac02dcfb5b`. Issue #52 remains open. PR #51 introduced durable API reference and reconstructed historical contracts; reconstruction does not prove original runtime dependency equivalence. The institutional, login and application routes share one React frontend on GitHub Pages.
+
+PO directs one coherent stabilization cycle, not separate PRs per defect. Task branch: `fix/issue-52-stabilization`. Changes remove misleading credential controls, deny nonverified configured sessions, align branding, label synthetic values and add six-width homepage/login overflow tests. CI and visual acceptance NOT TESTED at this checkpoint. Remaining: explicit configured/unconfigured test expectations, dashboard viewport coverage, logout history and restoration controls, documentation reconciliation, review and exact-revision CI. Real WorkOS/MFA, tenant authorization and operational hosting remain unqualified. No merge or deployment without separate PO approval.
