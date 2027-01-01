@@ -21,7 +21,15 @@ def test_capabilities_are_explicitly_unqualified():
 
 
 def test_openapi_contract():
-    paths = client.get("/openapi.json").json()["paths"]
+    schema = client.get("/openapi.json").json()
+    paths = schema["paths"]
+    assert schema["openapi"].startswith("3.1.")
+    assert paths["/health"]["get"]["operationId"] == "getHealth"
+    assert paths["/v1/capabilities"]["get"]["operationId"] == "getCapabilities"
+    response = paths["/v1/capabilities"]["get"]["responses"]["200"]
+    assert response["content"]["application/json"]["schema"]["$ref"] == (
+        "#/components/schemas/Capabilities"
+    )
     assert set(paths) == {"/health", "/v1/capabilities"}
     assert "get" in paths["/v1/capabilities"]
 
