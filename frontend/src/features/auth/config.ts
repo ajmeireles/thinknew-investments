@@ -12,7 +12,7 @@ export function institutionalSiteUrl(value: unknown): string {
   if (typeof value !== "string" || !value.trim()) return defaultInstitutionalSite;
   try {
     const url = new URL(value);
-    return url.protocol === "https:" ? url.href : defaultInstitutionalSite;
+    return url.href === defaultInstitutionalSite && !url.username && !url.password ? url.href : defaultInstitutionalSite;
   } catch {
     return defaultInstitutionalSite;
   }
