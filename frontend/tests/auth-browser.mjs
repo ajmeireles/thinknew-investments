@@ -8,6 +8,7 @@ const { chromium } = await import(pathToFileURL(join(process.env.RUNNER_TEMP, "b
 const evidence = join(process.env.RUNNER_TEMP, "frontend-acceptance");
 await mkdir(evidence, {recursive:true});
 const base = "http://127.0.0.1:4174/thinknew-investments/";
+const institutional = "https://thinknew-financial-historical-layout-preview-20270101.fantasticroot65.chatgpt.site/";
 const clientId = "client_TESTONLY123";
 const browser = await chromium.launch({executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined});
 const tokens = JSON.parse(await readFile(join(process.env.RUNNER_TEMP, "synthetic-session-tokens.json"), "utf8"));
@@ -25,6 +26,7 @@ try {
     if (scenario === "unavailable") {
       await page.route("**/v1/session", route => route.fulfill({status:503,headers:{"cache-control":"no-store"},json:{}}));
     }
+    await page.route(institutional, route => route.fulfill({contentType:"text/html",body:"<h1>Institutional homepage fixture</h1>"}));
     // Every WorkOS request is intercepted: no live user, credentials or provider call.
     await page.route("https://api.workos.com/**", async route => {
       const url = new URL(route.request().url());
@@ -56,8 +58,8 @@ try {
       } else if (url.pathname === "/user_management/sessions/logout") {
         logout++;
         assert.equal(url.searchParams.get("session_id"), "session_test");
-        assert.equal(url.searchParams.get("return_to"), "https://thinknew-financial-historical-layout-preview-20270101.fantasticroot65.chatgpt.site/");
-        await route.fulfill({status:302,headers:{location:base}});
+        assert.equal(url.searchParams.get("return_to"), institutional);
+        await route.fulfill({status:302,headers:{location:institutional}});
       } else {
         await route.abort();
         assert.fail("Unexpected WorkOS request: "+url.pathname);
@@ -102,7 +104,12 @@ try {
       assert.equal(sessionRequests, 2);
       if (scenario==="sign-up") await page.screenshot({path:join(evidence,"09-auth-synthetic-session.png"),fullPage:true});
       await page.getByRole("button",{name:"Sign out",exact:true}).click();
-      await page.waitForURL(base);
+      await page.waitForURL(institutional);
+      await page.getByRole("heading",{name:"Institutional homepage fixture"}).waitFor();
+      await page.goBack();
+      await page.waitForURL(url => url.origin === new URL(base).origin);
+      await page.reload();
+      await page.locator(".profile-identity").filter({hasText:/^Account$/}).waitFor();
       await page.getByRole("button",{name:"Account",exact:true}).click();
       await page.getByRole("button",{name:"Sign in",exact:true}).waitFor();
       assert.equal(logout,1);
@@ -113,7 +120,12 @@ try {
       assert.equal(await page.locator(".profile-identity").textContent(),"Account");
       assert.equal(sessionRequests,0);
       await page.getByRole("button",{name:"Sign out",exact:true}).click();
-      await page.waitForURL(base);
+      await page.waitForURL(institutional);
+      await page.getByRole("heading",{name:"Institutional homepage fixture"}).waitFor();
+      await page.goBack();
+      await page.waitForURL(url => url.origin === new URL(base).origin);
+      await page.reload();
+      await page.locator(".profile-identity").filter({hasText:/^Account$/}).waitFor();
       assert.equal(logout,1);
     } else {
       await page.getByText("Sign-in did not complete. Please try again.",{exact:true}).waitFor();
@@ -125,7 +137,7 @@ try {
     assert.deepEqual(errors,[]);
     await page.close();
   }
-  await writeFile(join(evidence,"auth-acceptance.md"), `# Account acceptance\n\nRevision: ${process.env.GITHUB_SHA ?? "local"}\n\nPASS: SDK registration and login authorization URLs, S256 PKCE exchange, synthetic identity display, callback cleanup, logout, rejection, cancellation, unsolicited callback, no WorkOS tokens stored in localStorage; actual local FastAPI signature verification and synthetic tenant authorization, automatic session verification, navigation without duplicate requests, retry, header identity and logout clearing, unverified identity rejection, unknown tenant denial, API unavailability and invalid signature denial. All WorkOS requests intercepted; no real authentication, MFA, cookie refresh or provider configuration qualified.\n`);
+  await writeFile(join(evidence,"auth-acceptance.md"), `# Account acceptance\n\nRevision: ${process.env.GITHUB_SHA ?? "local"}\n\nPASS: SDK registration and login authorization URLs, S256 PKCE exchange, synthetic identity display, callback cleanup, synthetic institutional logout navigation and history/reload identity clearing, rejection, cancellation, unsolicited callback, no WorkOS tokens stored in localStorage; actual local FastAPI signature verification and synthetic tenant authorization, automatic session verification, navigation without duplicate requests, retry, header identity and logout clearing, unverified identity rejection, unknown tenant denial, API unavailability and invalid signature denial. All WorkOS requests intercepted; no real authentication, MFA, cookie refresh or provider configuration qualified.\n`);
   console.log("Auth browser acceptance PASS (intercepted WorkOS endpoints only)");
 } finally {
   await browser.close();
