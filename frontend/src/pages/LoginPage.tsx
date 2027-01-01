@@ -11,7 +11,7 @@ export function LoginPage() {
   return <div className="tn-login-page">
     <section className="tn-login-visual">
       <a className="tn-brand" href="#inicio" aria-label="Voltar ao site institucional">
-        <img src="/thinknew-investments/tni_insignia.svg" alt="" />
+        <img src={`${import.meta.env.BASE_URL}tni_insignia.svg`} alt="" />
         <span>thinkNew<small>FINANCIAL</small></span>
       </a>
       <div className="tn-login-copy">
