@@ -51,3 +51,15 @@ button:disabled{cursor:not-allowed;opacity:.65}.nav a[aria-disabled=true]{cursor
 
 /* Use a stable sidebar flex basis at desktop as well as tablet widths. */
 @media(min-width:901px){.shell .side{transition:none;flex:0 0 238px;max-width:238px}.shell .side.collapsed{flex-basis:72px;max-width:72px}.shell .main{flex:1 1 0;min-width:0}.shell .top-left{flex:1 1 0}.shell .top-right{flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end}.shell .headline>div{min-width:0}}
+
+/* Shared brand identity and readable institutional action labels. */
+.institutional .institutional-nav-cta{color:var(--tn-green)}
+.institutional .institutional-nav-cta:hover{color:var(--tn-deep)!important}
+.institutional .tn-dark{color:#fff}
+.shell.palette-default{--brand:#167653;--brand-soft:#e4f1eb}
+.shell.palette-default .side{background:#0b211a}
+.shell.palette-default .nav a.active,.shell.palette-default .nav a:hover{background:#183d35}
+.shell.palette-default .bar{background:linear-gradient(180deg,#167653,#a9e8d0)}
+.shell.palette-default .avatar{background:#e4f1eb;color:#167653}
+.shell.palette-default.theme-dark{--brand:#34d59a;--brand-soft:#183d35}
+@media(max-width:560px){.tn-login-visual{min-height:0;gap:14px}.tn-login-copy{margin:0}.tn-login-copy h1{font-size:clamp(1.8rem,7vw,2.4rem);margin:10px 0}.tn-login-note{margin:0}.tn-login-form-side{min-height:0}.tn-login-form{margin:24px auto 36px}}
