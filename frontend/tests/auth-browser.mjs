@@ -71,11 +71,11 @@ try {
     if (scenario==="unsolicited") {
       await page.goto(base+"?code=unsolicited-code");
     } else {
-      await page.goto(base+"#/app");
-      await page.getByRole("button",{name:"Account",exact:true}).click();
-      await page.getByRole("button",{name:"Create account"}).waitFor();
+      await page.goto(base+"#/login");
+      await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
+      await page.getByRole("button",{name:scenario==="sign-up"?"Criar uma conta":"Iniciar sessão",exact:true}).waitFor();
       if (scenario==="sign-up") await page.screenshot({path:join(evidence,"08-auth-entry.png"),fullPage:true});
-      await page.getByRole("button",{name:scenario==="sign-up"?"Create account":"Sign in",exact:true}).click();
+      await page.getByRole("button",{name:scenario==="sign-up"?"Criar uma conta":"Iniciar sessão",exact:true}).click();
     }
     if (["sign-up", "sign-in", "unbound", "invalid-token", "unavailable"].includes(scenario)) {
       await page.getByText("Signed in as demo@example.invalid",{exact:true}).waitFor();
