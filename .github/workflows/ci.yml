@@ -20,6 +20,10 @@ jobs:
         run: python -m pip install -e ".[dev]"
       - name: Lint
         run: ruff check . --ignore I001
+      - name: Consolidation diagnostics (non-blocking)
+        run: |
+          ruff check src tests scripts --select F,ARG,PLR,ERA --output-format concise || true
+          python -m compileall -q src tests scripts
       - name: Test
         run: pytest
 
