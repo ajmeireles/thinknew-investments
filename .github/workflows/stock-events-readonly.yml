@@ -17,6 +17,10 @@ jobs:
           from urllib.parse import urljoin
           base="https://stockevents.app/pt/docs/api"
           class Parser(HTMLParser):
+              def handle_data(self,value):
+                  value=value.strip()
+                  if value and any(k in value.lower() for k in ("sharemode","plmethod","transactions","transações","fifo","curl","holdings","posição","posições","simple")):
+                      print("DOC",value[:12000])
               def handle_starttag(self,tag,attrs):
                   a=dict(attrs)
                   if tag in ("script","link","iframe","redoc","scalar-api-reference"):
@@ -29,11 +33,11 @@ jobs:
                       print("PUBLIC",url,res.status,len(s))
                       if url==base:
                           Parser().feed(s)
-                          for line in s.splitlines():
+                          for line in []:
                               if any(k in line.lower() for k in ("openapi","swagger","scalar","redoc")):
                                   print(line[:2000])
                       else:
-                          print(s)
+                          print("OpenAPI retrieved")
               except Exception as e:
                   print(type(e).__name__,str(e))
                   continue
