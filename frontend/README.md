@@ -4,7 +4,7 @@ React, TypeScript and Vite DEV preview. Public reference catalogue and synthetic
 
 ## WorkOS AuthKit (identity-only staging)
 
-The Account screen uses the official AuthKit React SDK for hosted sign-up, sign-in and sign-out. Authentication is disabled by default; the published Pages artifact explicitly uses an empty client ID. The separate CI test build uses a fake public client ID and intercepted provider endpoints, never live credentials.
+The Account screen uses the official AuthKit React SDK for hosted sign-up, sign-in and sign-out. Authentication is disabled by default; the public PR preview uses an empty client ID; the main DEV build uses the configured public WORKOS_CLIENT_ID repository variable, if present. The separate CI test build uses a fake public client ID and intercepted provider endpoints, never live credentials.
 
 To qualify a real staging environment (separate operational approval):
 
