@@ -78,17 +78,21 @@ The Neon database is not being reset. A reset would only be considered after a d
 A candidate may proceed to review only when all of the following are evidenced:
 
 - [x] The candidate has one explicit parent baseline (`main`) and no dependency on the 16 Draft PR branches.
-- [ ] All required migrations 001–027 are present, ordered and checksum-verifiable.
-- [ ] The canonical documents retain the decisions, limitations and safety boundaries from the historical PRs.
+- [x] Repository migration integrity: 001–027 are present and ordered; all 27 Git blob hashes match historical PR #16 and migrations 001–015 match `main`. The CI migration runner computes and verifies SHA-256 on repeat application. Persistent Neon checksum comparison is explicitly deferred to the next authorized database qualification.
+- [x] Canonical documentation retained against the cumulative historical PR #16: all 14 paths preserved; 11 identical blobs and three updated continuity/validation/consolidation records. Historical references and open decisions remain recoverable.
 - [x] Unit, lint and full-suite PostgreSQL integration checks pass with no integration skips on the latest executable revision (CI #392).
 - [x] PostgreSQL schema reset and temporary database creation require the shared local test-database guard; CI #392 verifies the guard and existing integration paths. Local forwarding/proxy isolation remains an environment assumption.
 - [x] FIFO snapshots distinguish allocations, per-operation remaining lots and final remaining lots.
 - [x] Generic persistence limitations are documented and are not represented as completed functionality.
-- [x] Neon is verified against the candidate without deleting authorized development data.
+- [x] Historical Neon inventory evidence is retained and no persistent database operation is included in this repository-only consolidation. Live schema/checksum verification is a separate pending gate before any authorized database operation.
 - [x] No external synchronization, tax certification, production deployment or merge is included in the candidate.
 
 ## Next controlled step
 
-Prepare a consolidation candidate from the verified development line, preserving migration files and historical PRs. The candidate must be created only after this checklist is used as its acceptance boundary. No merge, production deployment, external synchronization or fiscal certification is authorized by this matrix.
+Submit the completed repository-only checklist and audit disposition in docs/VALIDATION.md for independent read-only acceptance. The missing original AUD17 finding definitions remain an explicit evidence exception, not formally closed findings. No merge, production deployment, external synchronization, database operation or fiscal certification is authorized by this matrix.
 
 PR #17 acceptance follow-up: CI #391 confirmed the previous executable revision but omitted the calculation-persistence test from the PostgreSQL job. CI #392 on `2ee9c6604f75079d7a55affb6cadd9121996bb3c` verified 138 passed / 8 skipped in the regular job and 146 passed / zero skipped in PostgreSQL CI. The migration runner was exercised on the disposable database; the persistent Neon checksums were not re-read. Historical PR classifications above remain evidence; no historical branch is rewritten.
+
+## Repository-only acceptance evidence — 2027-01-01
+
+Compared candidate `6fa87b4e96f55ae940b732293589ff30586c3ea8` against historical Draft PR #16 `f5826807b3d41cabebd87ed81526fe62eb697f7c` and `main` `d536a50544cf5300820c54218d0dcb5d06714961` via GitHub recursive trees. Both trees were complete. All 27 migration paths and Git blob SHAs match PR #16; all 15 migrations in main retain their blob SHA. The 14 canonical documentation paths match PR #16; 11 blobs are identical, and CONSOLIDATION_MATRIX.md, STATUS.md and VALIDATION.md retain the historical scope and updated checkpoint/qualification evidence. The decision log was unchanged at the comparison revision; this documentation-only follow-up supplements it. This proves repository-file preservation against the cumulative historical line, not a fresh audit of every individual historical finding or the persistent Neon database. See docs/VALIDATION.md for the previous and final CI evidence and outstanding acceptance reservations.
