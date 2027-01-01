@@ -1,4 +1,4 @@
-name: Stock Events synthetic cash qualification
+name: Stock Events synthetic trade qualification
 on:
   push:
     branches: [test/stock-events-readonly]
@@ -56,9 +56,9 @@ jobs:
           print("EUR configured:", w.get("currency") == "EUR")
           created = []
           try:
-              for direction, amount, label in [(1,100,"deposit"),(-1,25,"withdrawal")]:
-                  payload = {"watchlistId":wid,"symbol":"CASH_EUR","date":"2026-12-30T00:00:00Z","change":direction,"price":amount,"priceCurrency":"EUR","toCash":True,"feesAmount":0,"feesPercent":0,"type":"DEFAULT","notes":"ThinkNew synthetic qualification "+label}
-                  key = "thinknew-synthetic-cash-v2-"+os.environ["GITHUB_RUN_ID"]+"-"+label
+              for direction, amount, label in [(2,100,"buy"),(-1,125,"sell")]:
+                  payload = {"watchlistId":wid,"symbol":"AAPL","date":"2026-12-30T00:00:00Z","change":direction,"price":amount,"priceCurrency":"USD","toCash":True,"feesAmount":1,"feesCurrency":"USD","feesPercent":0,"type":"DEFAULT","notes":"ThinkNew synthetic qualification "+label}
+                  key = "thinknew-synthetic-trade-v1-"+os.environ["GITHUB_RUN_ID"]+"-"+label
                   obj = data(call("/transactions","POST",payload,key))
                   tid = obj["id"]
                   created.append(tid)
@@ -68,14 +68,16 @@ jobs:
                       raise SystemExit("Idempotency failed")
                   assert len(data(call(q))) == len(created), "Duplicate transaction count mismatch"
                   got = data(call("/transactions/"+urllib.parse.quote(tid,safe="")))
-                  for field in ("symbol","change","price","priceCurrency","toCash"):
+                  for field in ("symbol","change","price","priceCurrency","toCash","feesAmount","feesCurrency"):
                       assert got.get(field) == payload[field], "Round trip field mismatch: "+field
                   print(label, "round trip and idempotency PASS")
               rows = data(call(q))
               assert len(rows)==2, "Unexpected transaction count"
-              assert sum(Decimal(str(t["change"]))*Decimal(str(t["price"])) for t in rows)==75
-              print("Transaction cash reconciliation PASS")
-              call("/watchlists/"+urllib.parse.quote(wid,safe="")+"/holdings?currency=EUR")
+              assert sum(Decimal(str(t["change"])) for t in rows)==1
+              assert sum(-Decimal(str(t["change"]))*Decimal(str(t["price"]))-Decimal(str(t["feesAmount"])) for t in rows)==-77
+              print("Trade quantity and cash-flow reconciliation PASS")
+              holdings = data(call("/watchlists/"+urllib.parse.quote(wid,safe="")+"/holdings?currency=USD"))
+              print("Holdings response keys:", sorted(holdings.keys()) if isinstance(holdings,dict) else "list")
               print("Holdings endpoint PASS; calculated balance not yet qualified")
           finally:
               for tid in created:
