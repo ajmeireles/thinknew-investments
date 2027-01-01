@@ -45,12 +45,30 @@ try {
     await row.getByText("Provisional — exact issuer document pending",{exact:true}).waitFor();
     assert.match(await row.getByRole("link",{name:"Issuer",exact:true}).getAttribute("href"), /^https:\/\//);
   }
+  await page.getByRole("button",{name:"FTWD",exact:true}).click();
+  await page.getByRole("heading",{name:"Invesco FTSE All-World UCITS ETF Dist"}).waitFor();
+  await page.getByRole("button",{name:"Close detail"}).click();
+  await page.getByRole("button",{name:"Add FTWD",exact:true}).click();
+  await page.getByRole("button",{name:"Add JGPI",exact:true}).click();
+  await page.getByRole("link",{name:"Demo portfolio",exact:true}).click();
+  await page.getByText("2 selected",{exact:true}).waitFor();
+  await page.screenshot({path:join(evidence,"06-demo-portfolio.png"),fullPage:true});
+  await page.reload();
+  await page.getByRole("link",{name:"Demo portfolio",exact:true}).click();
+  await page.getByText("2 selected",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Remove FTWD",exact:true}).click();
+  await page.getByText("1 selected",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Remove JGPI",exact:true}).click();
+  await page.getByText("No instruments selected.",{exact:true}).waitFor();
+  await page.reload();
+  await page.getByRole("link",{name:"Demo portfolio",exact:true}).click();
+  await page.getByText("0 selected",{exact:true}).waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("link", { name: "Overview", exact: true }).click();
   await page.getByRole("heading", { name: "Investment overview" }).waitFor();
   await page.screenshot({path:join(evidence,"05-mobile.png"),fullPage:true});
   assert.deepEqual(errors, []);
-  await writeFile(join(evidence,"acceptance.md"), `# Frontend acceptance evidence\n\nRevision: ${process.env.GITHUB_SHA ?? "local"}\n\nPASS: navigation, catalogue filtering, empty state, reset, six metadata records, mobile navigation, no uncaught errors.\n\nNOT FUNCTIONAL: overview metrics, chart, allocation and transactions are static synthetic fixtures; CSV import is disabled. No persistence, authenticated API or live financial calculations tested.\n\nScreenshots are evidence for review, not automated visual approval.\n`);
+  await writeFile(join(evidence,"acceptance.md"), `# Frontend acceptance evidence\n\nRevision: ${process.env.GITHUB_SHA ?? "local"}\n\nPASS: navigation, catalogue filtering, empty state, reset, six metadata records, instrument detail, add/remove demo selections, persistence after reload, mobile navigation, no uncaught errors.\n\nNOT FUNCTIONAL: overview metrics, chart, allocation and transactions are static synthetic fixtures; CSV import is disabled. Local selection persistence tested; no actual holdings persistence, authenticated API or live financial calculations tested.\n\nScreenshots are evidence for review, not automated visual approval.\n`);
   console.log("Browser smoke PASS: overview, catalogue, search, empty state, mobile navigation, no uncaught page errors.");
 } finally {
   await browser.close();
