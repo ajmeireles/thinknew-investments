@@ -12,12 +12,25 @@ export function sessionApiEnabled(flag: string | undefined, origin: string): boo
 
 export async function checkSession(getAccessToken: () => Promise<string>, subject: string, signal?: AbortSignal): Promise<string> {
   try {
-    const token = await getAccessToken();
-    if (signal?.aborted || !token) return "Session verification unavailable.";
+    // One deadline protects token acquisition, fetch and response decoding.
+    const deadline = AbortSignal.timeout(5000);
+    const operationSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
+    if (operationSignal.aborted) return "Session verification unavailable.";
+    const token = await Promise.race([
+      getAccessToken(),
+      new Promise<never>((_, reject) => {
+        if (operationSignal.aborted) {
+          reject(operationSignal.reason);
+          return;
+        }
+        operationSignal.addEventListener("abort", () => reject(operationSignal.reason), {once: true});
+      }),
+    ]);
+    if (operationSignal.aborted || !token) return "Session verification unavailable.";
     const response = await fetch("/v1/session", {
       headers: { Authorization: `Bearer ${token}` },
       credentials: "omit", redirect: "error", cache: "no-store",
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(5000)]) : AbortSignal.timeout(5000),
+      signal: operationSignal,
     });
     if (response.status === 401) return "API rejected the session.";
     if (response.status === 403) return "No authorized tenant for this session.";
