@@ -57,3 +57,7 @@ Tenant isolation (#19), mixed-currency FIFO (#20), Neon qualification (#21) and 
 ## HTTP foundation increment
 
 FastAPI health and capability contracts with OpenAPI and negative tests; no private routes, database access, authentication, CORS or deployment. Next qualify identity and frontend integration against the HTTP contract. CI evidence belongs to the implementation PR.
+
+## Frontend/API integration checkpoint (2027-01-01)
+
+Draft PR #48, tested revision `338874fc439b79c50de392778f3dd215059384ba`: [backend CI #486](https://github.com/ajmeireles/thinknew-investments/actions/runs/53153301480) and [frontend #71](https://github.com/ajmeireles/thinknew-investments/actions/runs/53153301657) passed. PostgreSQL: 163 passed, zero skipped; browser real local FastAPI round trip and offline state passed. Existing structural diagnostic: 41 Python modules, zero static import cycles and zero identical function body groups of at least three statements. This does not establish semantic uniqueness. Advisory complexity findings remain, notably persistence and remediation; no speculative financial refactoring. Language selection disabled until translations exist; misleading topbar sign-out removed, actual Account sign-out retained. No private API, Neon access or deployment qualified. Continue semantic and frontend review within PR #48; no new PR for related changes.
