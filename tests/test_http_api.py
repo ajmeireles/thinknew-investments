@@ -89,3 +89,20 @@ def test_session_uses_verified_identity_only():
 def test_documentation_http_routes_disabled_by_default():
     for path in ("/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"):
         assert client.get(path).status_code == 404
+
+
+def test_documentation_explicit_opt_in(monkeypatch):
+    import os
+    import subprocess
+    import sys
+
+    monkeypatch.setenv("THINKNEW_ENABLE_API_DOCS", "true")
+    code = """
+from fastapi.testclient import TestClient
+from investment_ledger.http_api import app
+client = TestClient(app)
+for path in ("/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"):
+    assert client.get(path).status_code == 200, path
+assert client.get("/openapi.json").json() == app.openapi()
+"""
+    subprocess.run([sys.executable, "-c", code], env=os.environ.copy(), check=True)
