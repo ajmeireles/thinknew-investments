@@ -56,7 +56,7 @@ jobs:
         run: |
           tool_dir="$RUNNER_TEMP/openapi-tooling"
           mkdir -p "$tool_dir"
-          npm install --prefix "$tool_dir" --save-exact --ignore-scripts --no-fund --no-audit @hey-api/openapi-ts@0.99.0
+          npm install --prefix "$tool_dir" --save-exact --ignore-scripts --no-fund --no-audit @hey-api/openapi-ts@0.90.10
           npm audit --prefix "$tool_dir" --audit-level=high
           npm ls --prefix "$tool_dir" --all --json > "$tool_dir/dependency-tree.json"
           npm query --prefix "$tool_dir" "*" > "$tool_dir/dependency-metadata.json"
