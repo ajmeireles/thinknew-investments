@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 import { checkApi } from "./features/api/status";
 import { Catalogue, instruments } from "./pages/Catalogue";
 import { Overview } from "./pages/Overview";
 import { Account, AccountProvider, returningFromAuth, useAccount } from "./features/auth/Account";
+import { InstitutionalHome } from "./pages/InstitutionalHome";
+import { LoginPage } from "./pages/LoginPage";
 
 type Page = "overview" | "catalogue" | "holdings" | "account";
 type Palette = "default" | "soft" | "bw" | "nano" | "radiant" | "house" | "chiptune";
@@ -13,7 +15,7 @@ const paletteNames: Record<Palette, string> = {
   default: "Default", soft: "Soft", bw: "B&W", nano: "Nano", radiant: "Radiant", house: "House", chiptune: "Chiptune"
 };
 
-function App() {
+function InvestmentsApp() {
   const account = useAccount();
   const [page, setPage] = useState<Page>(returningFromAuth ? "account" : "overview");
   const [selected, setSelected] = useState<string[]>(() => {
@@ -73,5 +75,30 @@ function App() {
     </main>
   </div>;
 }
+
+type Route = "institutional" | "login" | "app";
+
+function routeFromHash(): Route {
+  if (window.location.hash === "#/login") return "login";
+  if (window.location.hash === "#/app") return "app";
+  return "institutional";
+}
+
+function App() {
+  const account = useAccount();
+  const [route, setRoute] = useState<Route>(() => returningFromAuth ? "app" : routeFromHash());
+
+  useEffect(() => {
+    const onHashChange = () => setRoute(routeFromHash());
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  if (route === "institutional") return <InstitutionalHome />;
+  if (route === "login") return <LoginPage />;
+  if (account.status === "anonymous" && !returningFromAuth) return <LoginPage />;
+  return <InvestmentsApp />;
+}
+
 createRoot(document.getElementById("root")!).render(<AccountProvider><App /></AccountProvider>);
 

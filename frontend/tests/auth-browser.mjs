@@ -8,7 +8,7 @@ const { chromium } = await import(pathToFileURL(join(process.env.RUNNER_TEMP, "b
 const evidence = join(process.env.RUNNER_TEMP, "frontend-acceptance");
 await mkdir(evidence, {recursive:true});
 const base = "http://127.0.0.1:4174/thinknew-investments/";
-const institutional = "https://thinknew-financial-historical-layout-preview-20270101.fantasticroot65.chatgpt.site/";
+const institutional = "https://ajmeireles.github.io/thinknew-investments/";
 const clientId = "client_TESTONLY123";
 const browser = await chromium.launch({executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined});
 const tokens = JSON.parse(await readFile(join(process.env.RUNNER_TEMP, "synthetic-session-tokens.json"), "utf8"));
@@ -68,11 +68,11 @@ try {
     if (scenario==="unsolicited") {
       await page.goto(base+"?code=unsolicited-code");
     } else {
-      await page.goto(base);
-      await page.getByRole("button",{name:"Account",exact:true}).click();
-      await page.getByRole("button",{name:"Create account"}).waitFor();
+      await page.goto(base+"#/login");
+      await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
+      await page.getByRole("button",{name:scenario==="sign-up"?"Criar uma conta":"Iniciar sessão",exact:true}).waitFor();
       if (scenario==="sign-up") await page.screenshot({path:join(evidence,"08-auth-entry.png"),fullPage:true});
-      await page.getByRole("button",{name:scenario==="sign-up"?"Create account":"Sign in",exact:true}).click();
+      await page.getByRole("button",{name:scenario==="sign-up"?"Criar uma conta":"Iniciar sessão",exact:true}).click();
     }
     if (["sign-up", "sign-in", "unbound", "invalid-token", "unavailable"].includes(scenario)) {
       await page.getByText("Signed in as demo@example.invalid",{exact:true}).waitFor();
@@ -106,14 +106,11 @@ try {
       await page.getByRole("button",{name:"Sign out",exact:true}).click();
       await page.waitForURL(institutional);
       await page.getByRole("heading",{name:"Institutional homepage fixture"}).waitFor();
-      await page.goBack({waitUntil:"domcontentloaded"});
-      await page.waitForURL(url => url.origin === new URL(base).origin);
-      await page.reload();
-      await page.locator(".profile-identity").filter({hasText:/^Account$/}).waitFor();
-      await page.getByRole("button",{name:"Account",exact:true}).click();
-      await page.getByRole("button",{name:"Sign in",exact:true}).waitFor();
+      await page.goto(base);
+      await page.getByRole("heading",{name:"O seu património, finalmente com memória."}).waitFor();
+      await page.goto(base+"#/app");
+      await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
       assert.equal(logout,1);
-      assert.equal(await page.locator(".profile-identity").textContent(),"Account");
       assert.equal(sessionRequests,2);
     } else if (scenario === "unverified") {
       await page.getByText("This demo session is not a supported verified personal sign-in.").waitFor();
@@ -122,10 +119,10 @@ try {
       await page.getByRole("button",{name:"Sign out",exact:true}).click();
       await page.waitForURL(institutional);
       await page.getByRole("heading",{name:"Institutional homepage fixture"}).waitFor();
-      await page.goBack();
-      await page.waitForURL(url => url.origin === new URL(base).origin);
-      await page.reload();
-      await page.locator(".profile-identity").filter({hasText:/^Account$/}).waitFor();
+      await page.goto(base);
+      await page.getByRole("heading",{name:"O seu património, finalmente com memória."}).waitFor();
+      await page.goto(base+"#/app");
+      await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
       assert.equal(logout,1);
     } else {
       await page.getByText("Sign-in did not complete. Please try again.",{exact:true}).waitFor();

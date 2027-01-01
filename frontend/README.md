@@ -27,3 +27,18 @@ The Refresh control checks the FastAPI capability contract, not portfolio data. 
 
 CI exports the authoritative FastAPI schema. Automatic TypeScript generation is deferred pending security and reproducibility qualification in thinknew-infrastructure issue #7. The small public capability response is checked at runtime; no generator dependency is required for local builds.
 
+
+
+## Unified institutional journey
+
+The DEV frontend is one React application. The institutional homepage is the root route, the branded sign-in page is `#/login`, and the protected investments workspace is `#/app`. The previous Sites preview was imported as React components and SVG assets; it is no longer a separate application boundary.
+
+The intended journey is:
+
+``
+Institutional homepage → Login → Investments workspace → Sign out → Institutional homepage
+```
+
+GitHub Pages uses hash routes during DEV because it is static hosting. A future owned custom domain may replace these with clean server-backed routes. The current DEV build remains synthetic and does not qualify real WorkOS provider invalidation, MFA, cookies or private portfolio access.
+
+The default logout destination is now the public GitHub Pages institutional root (`https://ajmeireles.github.io/thinknew-investments/`). If `VITE_INSTITUTIONAL_SITE_URL` is supplied for a separately qualified environment, it must point to the same owned institutional surface and be registered as an allowed WorkOS logout return URL.

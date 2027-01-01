@@ -14,6 +14,6 @@ test("callback uses the deployed application base, not untrusted URL parameters"
 });
 test("logout falls back to the institutional site and accepts only HTTPS return URLs", () => {
   assert.equal(institutionalSiteUrl("https://example.test/logout"), "https://example.test/logout");
-  assert.match(institutionalSiteUrl(undefined), /^https:\/\/thinknew-financial-historical-layout-preview-20270101\.fantasticroot65\.chatgpt\.site\/$/);
-  assert.match(institutionalSiteUrl("http://example.test"), /^https:\/\/thinknew-financial-historical-layout-preview-20270101\.fantasticroot65\.chatgpt\.site\/$/);
+  assert.match(institutionalSiteUrl(undefined), /^https:\/\/ajmeireles\.github\.io\/thinknew-investments\/$/);
+  assert.match(institutionalSiteUrl("http://example.test"), /^https:\/\/ajmeireles\.github\.io\/thinknew-investments\/$/);
 });

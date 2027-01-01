@@ -5,7 +5,8 @@ import { checkSession, sessionApiEnabled } from "./session";
 
 const clientId = parseClientId(import.meta.env.VITE_WORKOS_CLIENT_ID);
 const redirectUri = appRedirectUri(window.location.origin, import.meta.env.BASE_URL);
-const logoutReturnTo = institutionalSiteUrl(import.meta.env.VITE_INSTITUTIONAL_SITE_URL);
+const appRoot = appRedirectUri(window.location.origin, import.meta.env.BASE_URL);
+const logoutReturnTo = institutionalSiteUrl(import.meta.env.VITE_INSTITUTIONAL_SITE_URL || appRoot);
 const apiEnabled = sessionApiEnabled(import.meta.env.VITE_SESSION_API_ENABLED, window.location.origin);
 const supportedMethods = new Set(["Password", "MagicAuth", "Passkey", "GoogleOAuth", "MicrosoftOAuth", "AppleOAuth"]);
 const callback = new URLSearchParams(window.location.search);
