@@ -60,9 +60,10 @@ jobs:
           assert not symbols, "Existing symbols; stop before writes"
           added = False
           try:
-              call(symbol_path,"POST",{"symbol":"AAPL","shareMode":"TRANSACTIONS","dripActive":False,"dividendsToCash":False})
+              call(symbol_path,"POST",{"symbol":"AAPL","shareMode":"transactions","dripActive":False,"dividendsToCash":False})
               added = True
               print("Explicit symbol registration PASS")
+              print("Synthetic symbol configuration:",json.dumps(data(call(symbol_path)),default=str))
               for direction, amount, label in [(1,100,"buy1"),(1,110,"buy2"),(-1,125,"sell")]:
                   payload = {"watchlistId":wid,"symbol":"AAPL","date": {"buy1":"2026-12-28T00:00:00Z","buy2":"2026-12-29T00:00:00Z","sell":"2026-12-30T00:00:00Z"}[label],"change":direction,"price":amount,"priceCurrency":"USD","toCash":True,"feesAmount":1,"feesCurrency":"USD","feesPercent":0,"type":"DEFAULT","notes":"ThinkNew synthetic qualification "+label}
                   key = "thinknew-synthetic-trade-v1-"+os.environ["GITHUB_RUN_ID"]+"-"+label
@@ -85,8 +86,11 @@ jobs:
               print("Trade quantity and cash-flow reconciliation PASS")
               holdings = data(call("/watchlists/"+urllib.parse.quote(wid,safe="")+"/holdings?currency=USD"))
               print("Holdings response keys:", sorted(holdings.keys()) if isinstance(holdings,dict) else "list")
-              for method in ("FIFO","LIFO","AVERAGE"):
+              import time
+              time.sleep(10)
+              for method in ("fifo","lifo","average"):
                   h = data(call("/watchlists/"+urllib.parse.quote(wid,safe="")+"/holdings?currency=USD&plMethod="+method))
+                  print("Synthetic holdings detail:",json.dumps(h.get("holdings",[]),default=str))
                   for field in ("cash","plRealized","plSpentRemaining"):
                       print("Synthetic",method,field,str(h.get(field)))
               assert Decimal(str(h.get("plSpentRemaining",0))) != 0, "Calculated holdings remain zero"
