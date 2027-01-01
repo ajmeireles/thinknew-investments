@@ -1,4 +1,4 @@
-"""Validate PR acceptance metadata without executing untrusted PR text."""
+"""Check structural declarations only; never certify evidence or review approval."""
 import json
 import re
 import sys
@@ -16,10 +16,10 @@ def read_changed_paths(path: Path) -> list[str]:
 
 
 def sensitive_paths(paths: list[str]) -> list[str]:
-    prefixes = (".github/", "migrations/", "src/investment_ledger/",
+    prefixes = (".github/", "migrations/", "scripts/check_pr_acceptance.py", "src/investment_ledger/",
                 "frontend/src/features/auth/")
     return sorted(path for path in paths if path.startswith(prefixes)
-                  or path in {"AGENTS.md", "pyproject.toml", "frontend/package-lock.json"})
+                  or path in {"AGENTS.md", "pyproject.toml", "frontend/package-lock.json", "frontend/package.json"})
 
 
 def validate(body: str, paths: list[str] | None = None) -> list[str]:

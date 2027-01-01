@@ -25,7 +25,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          git diff --name-only -z "$BASE_SHA" HEAD > "$RUNNER_TEMP/changed-paths"
+          git diff --no-renames --name-only -z "$BASE_SHA" HEAD > "$RUNNER_TEMP/changed-paths"
           python scripts/check_pr_acceptance.py "$GITHUB_EVENT_PATH" "$RUNNER_TEMP/changed-paths"
 
   test:
