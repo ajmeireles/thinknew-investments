@@ -61,6 +61,17 @@ def _persist_dividend_details(connection, event_id, event_data, details):
     )
 
 
+def _validate_service_period(connection, portfolio_id, period_id):
+    if period_id is None:
+        return
+    period = connection.execute(
+        "SELECT id FROM portfolio_service_periods WHERE id = %s AND portfolio_id = %s",
+        (period_id, portfolio_id),
+    ).fetchone()
+    if period is None:
+        raise ValueError("service period does not belong to the requested portfolio")
+
+
 def persist_document(
     connection: Any,
     *,
@@ -79,6 +90,7 @@ def persist_document(
     source_timezone: str | None = None,
     source_calendar: str = "gregorian",
     adapter_version: str = "UNVERSIONED",
+    portfolio_service_period_id: str | None = None,
 ) -> dict[str, Any]:
     """Insert one source document and its records exactly once.
 
@@ -102,7 +114,7 @@ def persist_document(
             """,
             (portfolio_id,),
         ).fetchone()
-        if portfolio is None:
+        if portfolio is None or str(portfolio[0]) != str(tenant_id):
             raise ValueError("portfolio does not belong to the requested tenant")
 
         connection.execute(
@@ -128,6 +140,7 @@ def persist_document(
                 "event_count": 0,
             }
 
+        _validate_service_period(connection, portfolio_id, portfolio_service_period_id)
         source_document_id = uuid4()
         connection.execute(
             """
@@ -136,10 +149,10 @@ def persist_document(
                     id, portfolio_id, source_format, source_filename,
                     content_sha256, source_kind, source_system,
                     adapter_version, entered_by, entry_reason, source_reference,
-                    source_locale, source_timezone, source_calendar
+                    source_locale, source_timezone, source_calendar, portfolio_service_period_id
                 )
             VALUES (
-                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
             )
             """,
             (
@@ -157,6 +170,7 @@ def persist_document(
                 source_locale,
                 source_timezone,
                 source_calendar,
+                portfolio_service_period_id,
             ),
         )
 
@@ -186,6 +200,8 @@ def persist_document(
             )
 
             event_data = record["financial_event"]
+            event_period_id = event_data.get("portfolio_service_period_id")
+            _validate_service_period(connection, portfolio_id, event_period_id)
             event_currency, original_currency = validate_event_currency_context(
                 currency=event_data.get("currency"),
                 original_currency=event_data.get("original_currency"),
@@ -231,7 +247,7 @@ def persist_document(
                         source_withholding_amount, domestic_tax_amount, net_amount,
                         currency, original_amount, original_currency, fx_rate,
                         fx_rate_source, fx_rate_timestamp,
-                        raw_numeric_fields, normalization_warnings
+                        raw_numeric_fields, normalization_warnings, portfolio_service_period_id
                     )
                 VALUES (
                     %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
@@ -239,7 +255,7 @@ def persist_document(
                     %s, %s, %s, %s,
                     %s, %s, %s,
                     %s, %s, %s, %s,
-                    %s, %s, %s, %s, %s
+                    %s, %s, %s, %s, %s, %s
                 )
                 """,
                 (
@@ -272,6 +288,7 @@ def persist_document(
                     event_data.get("fx_rate_timestamp"),
                     json.dumps(event_data.get("raw_numeric_fields", {})),
                     json.dumps(event_data.get("normalization_warnings", [])),
+                    event_period_id,
                 ),
             )
 

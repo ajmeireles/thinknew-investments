@@ -233,6 +233,16 @@ def test_document_persistence_is_transactional_and_idempotent():
             ),
         ).fetchone()[0]
 
+        period_id = connection.execute(
+            """
+            INSERT INTO portfolio_service_periods
+                (portfolio_id, provider_branch_code, branch_country, effective_from)
+            VALUES (%s, %s, %s, %s) RETURNING id
+            """,
+            (portfolio_id, "TEST", "PT", "2020-01-01"),
+        ).fetchone()[0]
+        records[2]["financial_event"]["portfolio_service_period_id"] = str(period_id)
+
         first = persist_document(
             connection,
             tenant_id=str(tenant_id),
@@ -244,6 +254,7 @@ def test_document_persistence_is_transactional_and_idempotent():
             records=records,
             source_kind="BROKER_FILE_CSV",
             source_system="trade_republic",
+            portfolio_service_period_id=str(period_id),
             source_reference="fixture-trade-republic",
             source_locale="pt-PT",
             source_timezone="Europe/Lisbon",
@@ -260,6 +271,24 @@ def test_document_persistence_is_transactional_and_idempotent():
             records=records,
         )
 
+        assert connection.execute(
+            "SELECT portfolio_service_period_id FROM source_documents"
+        ).fetchone() == (period_id,)
+        assert connection.execute(
+            "SELECT portfolio_service_period_id FROM financial_events "
+            "WHERE portfolio_service_period_id IS NOT NULL"
+        ).fetchall() == [(period_id,)]
+        invalid_period = dict(records[2])
+        invalid_period["financial_event"] = {
+            **records[2]["financial_event"],
+            "portfolio_service_period_id": "00000000-0000-0000-0000-000000000001",
+        }
+        with pytest.raises(ValueError, match="service period does not belong"):
+            persist_document(
+                connection, tenant_id=str(tenant_id), portfolio_id=str(portfolio_id),
+                source_format="trade_republic_csv", source_filename=None,
+                source_content=b"invalid period", records=[invalid_period],
+            )
         assert first["inserted"] is True
         assert first["event_count"] == 10
         assert second["inserted"] is False
