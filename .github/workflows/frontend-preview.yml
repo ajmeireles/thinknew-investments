@@ -33,7 +33,16 @@ jobs:
         with:
           node-version: '24'
       - run: npm install --no-audit --no-fund
+      - name: Dependency audit (diagnostic)
+        run: npm audit --audit-level=high
+        continue-on-error: true
+      - run: npm test
       - run: npm run build
+      - name: Preserve generated dependency lock for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dependency-lock
+          path: frontend/package-lock.json
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/prototype/investments-frontend'
         uses: actions/upload-pages-artifact@v3
