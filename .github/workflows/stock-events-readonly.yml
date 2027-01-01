@@ -25,3 +25,5 @@ jobs:
             rm -f "$err"
             exit 1
           fi
+
+# Recheck updated repository secret.
