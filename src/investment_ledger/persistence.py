@@ -108,7 +108,7 @@ def persist_document(
         set_tenant_context(connection, tenant_id)
         portfolio = connection.execute(
             """
-            SELECT tenant_id
+            SELECT tenant_id, financial_account_id
             FROM portfolios
             WHERE id = %s
             """,
@@ -117,13 +117,18 @@ def persist_document(
         if portfolio is None or str(portfolio[0]) != str(tenant_id):
             raise ValueError("portfolio does not belong to the requested tenant")
 
+        trade_republic = source_format in {"trade_republic", "trade_republic_csv"}
+        account_id = portfolio[1]
+        if trade_republic and account_id is None:
+            raise ValueError("Trade Republic import requires a financial account")
+
         connection.execute(
             """
             SELECT pg_advisory_xact_lock(
                 hashtextextended(%s, 0)
             )
             """,
-            (str(portfolio_id),),
+            (str(account_id if trade_republic else portfolio_id),),
         )
         existing = connection.execute(
             """
@@ -203,7 +208,7 @@ def persist_document(
             event_data = record["financial_event"]
             event_period_id = event_data.get("portfolio_service_period_id")
             _validate_service_period(connection, portfolio_id, event_period_id)
-            if source_format in {"trade_republic", "trade_republic_csv"}:
+            if trade_republic:
                 transaction_id = event_data.get("source_transaction_id")
                 if not transaction_id or transaction_id != source_record_data.get(
                     "source_transaction_id"
@@ -211,17 +216,20 @@ def persist_document(
                     raise ValueError("Trade Republic transaction identity is missing or inconsistent")
                 previous = connection.execute(
                     """
-                    SELECT r.raw_row
+                    SELECT r.raw_row, e.portfolio_id
                     FROM financial_events e
                     JOIN source_records r ON r.id = e.source_record_id
                     JOIN source_documents d ON d.id = r.source_document_id
-                    WHERE e.portfolio_id = %s AND e.source_transaction_id = %s
+                    JOIN portfolios p ON p.id = e.portfolio_id
+                    WHERE p.financial_account_id = %s AND e.source_transaction_id = %s
                       AND d.source_format IN ('trade_republic', 'trade_republic_csv')
                       AND e.status <> 'VOIDED'
                     """,
-                    (portfolio_id, transaction_id),
+                    (account_id, transaction_id),
                 ).fetchall()
                 if previous:
+                    if any(str(row[1]) != str(portfolio_id) for row in previous):
+                        raise ValueError("Transaction already belongs to another portfolio of this account")
                     if len(previous) != 1 or previous[0][0] != source_record_data.get("raw_row", {}):
                         raise ValueError("Conflicting Trade Republic transaction evidence")
                     connection.execute(
