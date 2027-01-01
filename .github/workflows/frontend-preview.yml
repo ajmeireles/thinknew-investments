@@ -8,11 +8,15 @@ on:
       - 'frontend/**'
       - 'src/investment_ledger/**'
       - 'scripts/export_openapi.py'
+      - 'docs/api/openapi.json'
+      - 'pyproject.toml'
       - '.github/workflows/frontend-preview.yml'
   pull_request:
     paths:
       - 'src/investment_ledger/**'
       - 'pyproject.toml'
+      - 'docs/api/openapi.json'
+      - 'scripts/export_openapi.py'
       - 'frontend/**'
       - '.github/workflows/frontend-preview.yml'
   workflow_dispatch:

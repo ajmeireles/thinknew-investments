@@ -47,7 +47,9 @@ jobs:
       - name: Test
         run: pytest
       - name: Generate API reference
-        run: python scripts/export_openapi.py "$RUNNER_TEMP/api-reference"
+        run: |
+          python scripts/export_openapi.py "$RUNNER_TEMP/api-reference"
+          diff -u docs/api/openapi.json "$RUNNER_TEMP/api-reference/openapi.json"
       - uses: actions/upload-artifact@v4
         with:
           name: backend-api-reference
