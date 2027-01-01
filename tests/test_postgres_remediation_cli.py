@@ -13,6 +13,10 @@ from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 from investment_ledger.migrations import apply_migrations
+from postgres_test_helpers import (
+    require_connected_test_database,
+    require_destructive_test_database,
+)
 
 
 psycopg = pytest.importorskip("psycopg")
@@ -84,13 +88,7 @@ def isolated_database():
     if not source_url:
         pytest.skip("TEST_DATABASE_URL is not configured")
 
-    source_info = conninfo_to_dict(source_url)
-    source_database = source_info.get("dbname")
-    if source_database != "investments_test":
-        raise RuntimeError(
-            "destructive integration test requires TEST_DATABASE_URL to target "
-            "the isolated investments_test database"
-        )
+    source_info = require_destructive_test_database(source_url)
 
     temporary_name = "thinknew_remediation_" + uuid4().hex[:16]
     temporary_info = dict(source_info)
@@ -98,6 +96,7 @@ def isolated_database():
     temporary_url = make_conninfo("postgresql://", **temporary_info)
 
     with psycopg.connect(source_url, autocommit=True) as admin:
+        require_connected_test_database(admin)
         admin.execute(
             sql.SQL("CREATE DATABASE {}").format(sql.Identifier(temporary_name))
         )

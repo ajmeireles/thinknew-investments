@@ -1,6 +1,6 @@
 # Current checkpoint
 
-Date: 2026-12-31  
+Date: 2027-01-01  
 Repository: ajmeireles/thinknew-investments  
 Active Draft PR: [#17](https://github.com/ajmeireles/thinknew-investments/pull/17)  
 Development branch: consolidation/workbench-20261231  
@@ -47,7 +47,7 @@ Analytical metrics, tax interpretations, reporting policies and future viewer be
 
 ## Next permitted action
 
-Read the current repository and Neon state, identify one small justified increment, and present any unresolved business or domain choices to the Product Owner before implementation.
+Validate the focused PR #17 acceptance remediation using its exact CI logs. Do not start new features or operate on Neon until the independent read-only re-audit is complete.
 
 ## Handoff procedure
 
@@ -74,3 +74,7 @@ The integration-test workflow previously maintained a manual filename list. That
 The first automatic-discovery run exposed that order dependency: run [53052869848](https://github.com/ajmeireles/thinknew-investments/actions/runs/53052869848) failed in `test_initial_schema_executes_in_postgresql` after another test had already applied migrations. The workflow was corrected and run [53053034830](https://github.com/ajmeireles/thinknew-investments/actions/runs/53053034830) passed with 11 PostgreSQL tests.
 
 Process controls are recorded in `CONTRIBUTING.md`: bounded increments, explicit branch targeting, CI-driven test discovery, repeatable Neon operations, non-stale checkpoints and milestone-based independent audits.
+
+## PR #17 acceptance remediation (pending CI)
+
+The read-only review of `71d6edaa34fed303fbb3cede8ea5ee6e177208c6` recovered [CI #391](https://github.com/ajmeireles/thinknew-investments/actions/runs/53058173339): 124 passed, 8 skipped in the regular job; 11 passed in PostgreSQL CI. The calculation-persistence integration test was skipped in the former and absent in the latter. The isolated remediation database also lacked the shared authorization/host gate. This increment applies the common connection guard, uses full-suite PostgreSQL discovery with a no-skip gate, and adds negative tenant-write tests. Its results remain pending until the exact CI logs are checked. No Neon operation, migration change, external synchronization, merge or deployment is included.

@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 import pytest
+from psycopg import sql
 
 from investment_ledger.migrations import apply_migrations
 from postgres_test_helpers import reset_public_schema
@@ -147,6 +148,13 @@ def test_new_financial_tables_are_isolated_by_tenant():
             TO tenant_child_rls_test
             """
         )
+        connection.execute(
+            """
+            GRANT INSERT, UPDATE, DELETE ON portfolio_service_periods,
+                financial_event_corrections, income_distribution_details
+            TO tenant_child_rls_test
+            """
+        )
         connection.execute("SET ROLE tenant_child_rls_test")
 
         for tenant_id in tenant_ids:
@@ -163,6 +171,29 @@ def test_new_financial_tables_are_isolated_by_tenant():
             assert connection.execute(
                 "SELECT count(*) FROM income_distribution_details"
             ).fetchone() == (1,)
+
+        # Exercise USING and WITH CHECK as a non-owner with real write privileges.
+        connection.execute(
+            "SELECT set_config('app.tenant_id', %s, false)", (str(tenant_ids[0]),)
+        )
+        for table, parent, own_id, foreign_id in (
+            ("portfolio_service_periods", "portfolio_id", portfolios[0], portfolios[1]),
+            ("financial_event_corrections", "financial_event_id", events[0], events[1]),
+            ("income_distribution_details", "financial_event_id", events[0], events[1]),
+        ):
+            table_name = sql.Identifier(table)
+            parent_name = sql.Identifier(parent)
+            update = sql.SQL("UPDATE {} SET {} = %s WHERE {} = %s").format(
+                table_name, parent_name, parent_name
+            )
+            delete = sql.SQL("DELETE FROM {} WHERE {} = %s").format(
+                table_name, parent_name
+            )
+            assert connection.execute(update, (own_id, own_id)).rowcount == 1
+            assert connection.execute(update, (foreign_id, foreign_id)).rowcount == 0
+            assert connection.execute(delete, (foreign_id,)).rowcount == 0
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                connection.execute(update, (foreign_id, own_id))
 
         connection.execute("SELECT set_config('app.tenant_id', '', false)")
         assert connection.execute(

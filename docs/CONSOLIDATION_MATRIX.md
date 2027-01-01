@@ -80,8 +80,8 @@ A candidate may proceed to review only when all of the following are evidenced:
 - [x] The candidate has one explicit parent baseline (`main`) and no dependency on the 16 Draft PR branches.
 - [ ] All required migrations 001–027 are present, ordered and checksum-verifiable.
 - [ ] The canonical documents retain the decisions, limitations and safety boundaries from the historical PRs.
-- [x] Unit, lint and PostgreSQL integration checks pass on the candidate after the focused destructive-test remediation.
-- [x] PostgreSQL destructive setup is centralized, guarded and self-contained for the current test set.
+- [ ] Unit, lint and full-suite PostgreSQL integration checks pass with no integration skips on the latest executable revision.
+- [ ] PostgreSQL destructive setup and temporary database lifecycle are guarded; verify the focused remediation and negative tests in CI.
 - [x] FIFO snapshots distinguish allocations, per-operation remaining lots and final remaining lots.
 - [x] Generic persistence limitations are documented and are not represented as completed functionality.
 - [x] Neon is verified against the candidate without deleting authorized development data.
@@ -90,3 +90,5 @@ A candidate may proceed to review only when all of the following are evidenced:
 ## Next controlled step
 
 Prepare a consolidation candidate from the verified development line, preserving migration files and historical PRs. The candidate must be created only after this checklist is used as its acceptance boundary. No merge, production deployment, external synchronization or fiscal certification is authorized by this matrix.
+
+PR #17 acceptance follow-up: CI #391 confirmed the previous executable revision but omitted the calculation-persistence test from the PostgreSQL job. The focused remediation is pending CI. Historical PR classifications above remain evidence; no historical branch is rewritten.
