@@ -1,6 +1,10 @@
+from uuid import UUID
+
 from fastapi.testclient import TestClient
 
-from investment_ledger.http_api import SessionIdentity, app, get_identity_verifier
+from investment_ledger.http_api import (
+    SessionIdentity, app, get_identity_verifier, get_tenant_binding,
+)
 
 
 client = TestClient(app)
@@ -46,19 +50,37 @@ def test_session_fails_closed_without_verifier():
 
 
 def test_session_uses_verified_identity_only():
+    tenants = {
+        "user_alice": UUID(int=1),
+        "user_bob": UUID(int=2),
+    }
+
     def verify(token):
-        return SessionIdentity(subject="synthetic-user") if token == "valid-fixture" else None
+        if token in {"user_alice", "user_bob", "user_unbound"}:
+            return SessionIdentity(subject=token)
+        return None
 
     app.dependency_overrides[get_identity_verifier] = lambda: verify
+    app.dependency_overrides[get_tenant_binding] = lambda: tenants.get
     try:
-        response = client.get("/v1/session?subject=other", headers={
-            "Authorization": "Bearer valid-fixture", "X-User-Id": "other",
-        })
-        assert response.status_code == 200
-        assert response.json() == {"subject": "synthetic-user"}
+        for subject, tenant in tenants.items():
+            response = client.get("/v1/session?subject=other&tenant_id=other", headers={
+                "Authorization": f"Bearer {subject}", "X-User-Id": "other",
+                "X-Tenant-Id": str(UUID(int=3)),
+            })
+            assert response.status_code == 200
+            assert response.json() == {"subject": subject, "tenant_id": str(tenant)}
+            assert response.headers["Cache-Control"] == "no-store"
         for token in ("invalid", "expired", "other"):
-            assert client.get("/v1/session", headers={
-                "Authorization": f"Bearer {token}",
-            }).status_code == 401
+            response = client.get("/v1/session", headers={"Authorization": f"Bearer {token}"})
+            assert response.status_code == 401
+            assert response.headers["Cache-Control"] == "no-store"
+        response = client.get("/v1/session", headers={"Authorization": "Bearer user_unbound"})
+        assert response.status_code == 403
+        assert response.headers["Cache-Control"] == "no-store"
+        del app.dependency_overrides[get_tenant_binding]
+        assert client.get("/v1/session", headers={
+            "Authorization": "Bearer user_alice",
+        }).status_code == 403
     finally:
         app.dependency_overrides.clear()

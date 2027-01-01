@@ -65,6 +65,7 @@ jobs:
       - name: Build isolated authentication test fixture
         env:
           VITE_WORKOS_CLIENT_ID: client_TESTONLY123
+          VITE_SESSION_API_ENABLED: 'true'
         run: npm run build -- --outDir dist-auth-test
       - name: Build local API integration fixture
         env:
@@ -82,17 +83,17 @@ jobs:
           server_pid=$!
           npm exec -- vite preview --host 127.0.0.1 --port 4174 --strictPort --outDir dist-auth-test > "$RUNNER_TEMP/auth-server.log" 2>&1 &
           auth_pid=$!
-          trap 'kill "$server_pid" "$auth_pid" 2>/dev/null || true' EXIT
+          python tests/session_api_fixture.py > "$RUNNER_TEMP/api.log" 2>&1 &
+          api_pid=$!
+          trap 'kill "$server_pid" "$auth_pid" "$api_pid" 2>/dev/null || true' EXIT
           ready=false
           for i in {1..30}; do
-            if curl -fsS http://127.0.0.1:4173/thinknew-investments/ >/dev/null && curl -fsS http://127.0.0.1:4174/thinknew-investments/ >/dev/null; then ready=true; break; fi
+            if curl -fsS http://127.0.0.1:4173/thinknew-investments/ >/dev/null && curl -fsS http://127.0.0.1:4174/thinknew-investments/ >/dev/null && curl -fsS http://127.0.0.1:4174/v1/capabilities >/dev/null; then ready=true; break; fi
             sleep 1
           done
           if [ "$ready" != true ]; then cat "$RUNNER_TEMP/frontend-server.log" "$RUNNER_TEMP/auth-server.log"; exit 1; fi
           node tests/browser-smoke.mjs
           node tests/auth-browser.mjs
-          python -m uvicorn investment_ledger.http_api:app --host 127.0.0.1 --port 8000 > "$RUNNER_TEMP/api.log" 2>&1 &
-          api_pid=$!
           npm exec -- vite preview --host 127.0.0.1 --port 4175 --strictPort --outDir dist-api-test > "$RUNNER_TEMP/api-preview.log" 2>&1 &
           preview_pid=$!
           trap 'kill "$server_pid" "$auth_pid" "$api_pid" "$preview_pid" 2>/dev/null || true' EXIT

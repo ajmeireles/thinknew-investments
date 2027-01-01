@@ -8,7 +8,7 @@ from jwt import PyJWKClient
 
 def verify_access_token(token: str, key, *, issuer: str, client_id: str) -> str | None:
     """Verify using a trusted RSA public key, never a token-supplied key."""
-    if not issuer or not client_id:
+    if not issuer or not client_id or len(token) > 16384:
         return None
     try:
         claims = jwt.decode(
@@ -16,9 +16,11 @@ def verify_access_token(token: str, key, *, issuer: str, client_id: str) -> str 
             options={"require": ["iss", "sub", "exp", "iat", "sid", "client_id"],
                      "verify_aud": True},
         )
-    except jwt.PyJWTError:
+    except (jwt.PyJWTError, TypeError, ValueError, OverflowError):
         return None
-    if claims["client_id"] != client_id or "act" in claims or "sub_profile" in claims:
+    if claims["client_id"] != client_id or any(
+        name in claims for name in ("act", "sub_profile", "impersonator")
+    ):
         return None
     subject = claims["sub"]
     if not isinstance(subject, str) or not subject.startswith("user_"):

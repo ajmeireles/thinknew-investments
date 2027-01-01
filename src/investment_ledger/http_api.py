@@ -1,11 +1,12 @@
 """HTTP presentation boundary; no private data access or database connection."""
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 from typing import Annotated, Literal
 from collections.abc import Callable
 import os
+from uuid import UUID
 
 from investment_ledger.workos_tokens import verify_access_token, verify_jwks_token
 
@@ -35,6 +36,24 @@ def capabilities() -> Capabilities:
 
 class SessionIdentity(BaseModel):
     subject: str
+
+
+class AuthorizedSession(SessionIdentity):
+    tenant_id: UUID
+
+
+def get_tenant_binding() -> Callable[[str], UUID | None]:
+    # No membership source is qualified yet. The disposable acceptance fixture
+    # injects an explicit server-owned mapping; the normal API denies all tenants.
+    return lambda subject: None
+
+
+@app.middleware("http")
+async def prevent_session_caching(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.rstrip("/") == "/v1/session":
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 # No provider is configured by default. Only a trusted server-side verifier
@@ -68,13 +87,17 @@ def require_bearer(
     return credentials.credentials
 
 
-@app.get("/v1/session", response_model=SessionIdentity, operation_id="getSession")
+@app.get("/v1/session", response_model=AuthorizedSession, operation_id="getSession")
 def session(
     token: Annotated[str, Depends(require_bearer)],
     verify: Annotated[Callable[[str], SessionIdentity | None], Depends(get_identity_verifier)],
-) -> SessionIdentity:
+    bind: Annotated[Callable[[str], UUID | None], Depends(get_tenant_binding)],
+) -> AuthorizedSession:
     identity = verify(token)
     if identity is None or not identity.subject.strip():
         raise HTTPException(status_code=401, detail="Invalid session",
                             headers={"WWW-Authenticate": "Bearer"})
-    return identity
+    tenant = bind(identity.subject)
+    if tenant is None:
+        raise HTTPException(status_code=403, detail="No authorized tenant")
+    return AuthorizedSession(subject=identity.subject, tenant_id=tenant)

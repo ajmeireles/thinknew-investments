@@ -32,6 +32,7 @@ def test_signed_token(key):
     {"iss": "https://invalid.example"}, {"client_id": "client_other"},
     {"exp": 1}, {"sub": "client_fixture"}, {"sid": "consent_fixture"},
     {"act": {"sub": "admin"}}, {"aud": "other"}, {"sub_profile": "ai_agent"},
+    {"impersonator": {"email": "admin@example.invalid"}}, {"exp": None}, {"iat": []},
 ])
 def test_invalid_claims(key, changes):
     assert verify(jwt.encode(claims() | changes, key, algorithm="RS256"), key) is None
@@ -56,7 +57,8 @@ def test_http_session_with_signed_token(key, monkeypatch):
     from cryptography.hazmat.primitives import serialization
     from fastapi.testclient import TestClient
 
-    from investment_ledger.http_api import app
+    from investment_ledger.http_api import app, get_tenant_binding
+    from uuid import UUID
 
     monkeypatch.setenv("WORKOS_TOKEN_ISSUER", claims()["iss"])
     monkeypatch.setenv("WORKOS_CLIENT_ID", "client_fixture")
@@ -66,8 +68,14 @@ def test_http_session_with_signed_token(key, monkeypatch):
     client = TestClient(app)
     token = jwt.encode(claims(), key, algorithm="RS256")
     response = client.get("/v1/session", headers={"Authorization": f"Bearer {token}"})
-    assert response.status_code == 200
-    assert response.json() == {"subject": "user_fixture"}
+    assert response.status_code == 403  # Valid identity is not tenant authorization.
+    app.dependency_overrides[get_tenant_binding] = lambda: {"user_fixture": UUID(int=1)}.get
+    try:
+        response = client.get("/v1/session", headers={"Authorization": f"Bearer {token}"})
+        assert response.status_code == 200
+        assert response.json() == {"subject": "user_fixture", "tenant_id": str(UUID(int=1))}
+    finally:
+        app.dependency_overrides.pop(get_tenant_binding, None)
     expired = jwt.encode(claims() | {"exp": 1}, key, algorithm="RS256")
     assert client.get("/v1/session", headers={"Authorization": f"Bearer {expired}"}).status_code == 401
 
