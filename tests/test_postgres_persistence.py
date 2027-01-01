@@ -352,6 +352,8 @@ def test_document_persistence_is_transactional_and_idempotent():
              "USD", "DOCUMENTARY_CONFIRMED")
         ]
         invalid = dict(records[2])
+        invalid["source_record"] = {**records[2]["source_record"], "source_transaction_id": "invalid-new"}
+        invalid["financial_event"] = {**records[2]["financial_event"], "source_transaction_id": "invalid-new"}
         invalid["income_distribution_details"] = {
             **records[2]["income_distribution_details"],
             "entitlement_quantity": Decimal(-1),
@@ -425,6 +427,23 @@ def test_document_persistence_is_transactional_and_idempotent():
             "SELECT count(*) FROM financial_events WHERE source_transaction_id = %s",
             ("synthetic-new",),
         ).fetchone() == (1,)
+
+        other_portfolio = connection.execute(
+            """
+            INSERT INTO portfolios (
+                tenant_id, broker_id, external_account_id, display_name,
+                base_currency, subject_id, financial_account_id
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id
+            """,
+            (tenant_id, broker_id, "other-portfolio", "Other portfolio",
+             "EUR", subject_id, financial_account_id),
+        ).fetchone()[0]
+        with pytest.raises(ValueError, match="another portfolio"):
+            persist_document(
+                connection, tenant_id=str(tenant_id),
+                portfolio_id=str(other_portfolio), source_format="trade_republic",
+                source_filename=None, source_content=source_content, records=records,
+            )
 
         reversed_result = reverse_document(
             connection,
