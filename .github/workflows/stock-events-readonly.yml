@@ -1,29 +1,87 @@
-name: Private Neon connectivity check
+name: Private Stock Events transfer preflight
 on:
   push:
     branches: [test/stock-events-readonly]
     paths: [.github/workflows/stock-events-readonly.yml]
-permissions: {}
+permissions:
+  contents: read
+concurrency:
+  group: stock-events-test-transfer
+  cancel-in-progress: false
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 5
     steps:
-      - name: Verify existing database secret without disclosing data
+      - name: Validate source scope and API contract without disclosing records
         env:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          STOCK_EVENTS_API_KEY: ${{ secrets.STOCK_EVENTS_API_KEY }}
+          SOURCE_SCOPE: ${{ secrets.STOCK_EVENTS_SOURCE_SCOPE }}
           PGOPTIONS: "-c default_transaction_read_only=on -c statement_timeout=15000"
         run: |
           set +x
-          test -n "$NEON_DATABASE_URL" || { echo "Secret unavailable"; exit 1; }
-          if ! command -v psql >/dev/null; then echo "PostgreSQL client missing"; exit 1; fi
-          err=$(mktemp)
-          if psql "$NEON_DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM financial_events" >/dev/null 2>"$err"; then
-            echo "Neon read-only connectivity PASS"
-          else
-            if grep -qi "password authentication failed" "$err"; then echo "Authentication failed"; elif grep -qi "permission denied" "$err"; then echo "Table permission denied"; elif grep -qi "does not exist" "$err"; then echo "Database object missing"; elif grep -qi "could not translate host" "$err"; then echo "DNS failure"; elif grep -qi "invalid" "$err"; then echo "Invalid connection configuration"; else echo "Other connection failure"; fi
-            rm -f "$err"
-            exit 1
-          fi
-
-# Recheck updated repository secret.
+          python3 - <<'PY'
+          import json, os, subprocess, sys, urllib.request, urllib.error, uuid
+          def require(condition, stage):
+              if not condition:
+                  print(stage + " FAIL", flush=True)
+                  sys.exit(1)
+          try:
+              scope=json.loads(os.environ["SOURCE_SCOPE"])
+              tenant=str(uuid.UUID(scope["tenant"]))
+              portfolio=str(uuid.UUID(scope["portfolio"]))
+              symbols=scope["symbols"]
+              require(len(symbols)==7, "Mapping scope")
+              cmd=["psql",os.environ["NEON_DATABASE_URL"],"-X","-qAt","-v","ON_ERROR_STOP=1","-v","tenant="+tenant,"-v","portfolio="+portfolio]
+              query=r"""BEGIN READ ONLY;
+          SELECT set_config('app.tenant_id', :'tenant', true) AS tenant_context \gset
+          SELECT json_build_object('buy',count(*) FILTER(WHERE e.event_type='BUY'),'sell', count(*) FILTER(WHERE e.event_type='SELL'),'isins',json_agg(DISTINCT i.isin),'invalid',count(*) FILTER(WHERE e.trade_date IS NULL OR e.quantity IS NULL OR e.quantity <= 0 OR e.unit_price IS NULL OR e.unit_price <= 0 OR e.currency <> 'EUR' OR e.currency IS NULL OR e.fee_amount < 0))
+          FROM public.financial_events e JOIN public.instruments i ON i.id=e.instrument_id
+          WHERE e.portfolio_id=:'portfolio'::uuid AND e.status='POSTED' AND e.event_type IN ('BUY','SELL');
+          COMMIT;"""
+              p=subprocess.run(cmd,input=query,text=True,capture_output=True,timeout=30)
+              require(p.returncode==0,"Scoped read")
+              counts=json.loads(p.stdout)
+              require(counts["buy"]==170 and counts["sell"]==1 and not counts["invalid"] and set(counts["isins"])==set(symbols),"Source integrity")
+              print("Scoped source and symbol mapping PASS",flush=True)
+              base="https://stockevents.app/api/v1"
+              def get(path, auth=True):
+                  headers={"Accept":"application/json"}
+                  if auth: headers["Authorization"]="Bearer "+os.environ["STOCK_EVENTS_API_KEY"]
+                  with urllib.request.urlopen(urllib.request.Request(base+path, headers=headers),timeout=30) as resp:
+                      return resp.read()
+              spec=get("/openapi.yaml",False).decode()
+              # Public contract only; never print any account response.
+              try:
+                  import yaml
+                  doc=yaml.safe_load(spec)
+                  for endpoint in ("/watchlists","/transactions"):
+                      path=doc["paths"].get(endpoint) or doc["paths"].get("/api/v1"+endpoint)
+                      for method in ("get","post"):
+                          if path and method in path:
+                              op=path[method]
+                              print("PUBLIC CONTRACT",endpoint,method,"parameters",json.dumps(op.get("parameters",[])),"response",json.dumps(op.get("responses",{}).get("200",{}))[:2500],"request",json.dumps(op.get("requestBody",{}))[:1500],flush=True)
+                  print("PUBLIC SCHEMA NAMES",", ".join(doc.get("components",{}).get("schemas",{})),flush=True)
+              except ImportError:
+                  print("PUBLIC CONTRACT YAML")
+                  print(spec[:30000])
+              data=json.loads(get("/watchlists"))
+              if isinstance(data,list):
+                  items=data
+              elif isinstance(data,dict):
+                  items=next((data[k] for k in ("data","watchlists","items","results") if isinstance(data.get(k),list)),None)
+              else:
+                  items=None
+              require(items is not None,"Watchlist response")
+              matches=[x for x in items if isinstance(x,dict) and (x.get("name")=="Teste - TR" or x.get("title")=="Teste - TR")]
+              require(len(matches)==1,"Exact destination")
+              print("Exact test destination PASS",flush=True)
+              print("Account response shape only:", sorted(matches[0].keys()),flush=True)
+          except urllib.error.HTTPError as ex:
+              print("Stock Events HTTP",ex.code,flush=True)
+              sys.exit(1)
+          except Exception as ex:
+              print("Preflight failed:",type(ex).__name__,flush=True)
+              sys.exit(1)
+          PY
