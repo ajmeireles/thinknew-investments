@@ -1,4 +1,9 @@
-from scripts.check_pr_acceptance import SECTIONS, validate
+import runpy
+from pathlib import Path
+
+checker = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'scripts/check_pr_acceptance.py'))
+SECTIONS = checker['SECTIONS']
+validate = checker['validate']
 
 
 def valid_body():
