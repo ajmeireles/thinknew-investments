@@ -48,3 +48,6 @@ button:disabled{cursor:not-allowed;opacity:.65}.nav a[aria-disabled=true]{cursor
 /* Avoid interpolating sidebar widths when crossing mobile/tablet breakpoints. */
 @media(max-width:900px){.shell .side{transition:none;flex:0 0 70px;max-width:70px}.shell .side.collapsed{flex-basis:0;max-width:0}.shell .main{flex:1 1 0;min-width:0}.shell .headline>div{min-width:0}.shell .headline .button{max-width:100%}}
 @media(max-width:580px){.shell .side{max-width:100%;width:100%}.shell .main{width:100%}}
+
+/* Use a stable sidebar flex basis at desktop as well as tablet widths. */
+@media(min-width:901px){.shell .side{transition:none;flex:0 0 238px;max-width:238px}.shell .side.collapsed{flex-basis:72px;max-width:72px}.shell .main{flex:1 1 0;min-width:0}.shell .top-left{flex:1 1 0}.shell .top-right{flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end}.shell .headline>div{min-width:0}}
