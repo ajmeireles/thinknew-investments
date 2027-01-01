@@ -370,6 +370,32 @@ def test_document_persistence_is_transactional_and_idempotent():
             "SELECT count(*) FROM financial_events"
         ).fetchone() == (10,)
 
+        overlap = persist_document(
+            connection, tenant_id=str(tenant_id), portfolio_id=str(portfolio_id),
+            source_format="trade_republic", source_filename="overlap.csv",
+            source_content=source_content + b"\n", records=records,
+        )
+        assert overlap["event_count"] == 0
+        assert connection.execute(
+            "SELECT count(*) FROM financial_events"
+        ).fetchone() == (10,)
+        assert connection.execute(
+            "SELECT count(*) FROM source_records WHERE normalization_status = 'DUPLICATE'"
+        ).fetchone() == (10,)
+        conflict = {
+            **records[0],
+            "source_record": {
+                **records[0]["source_record"],
+                "raw_row": {"changed": "synthetic"},
+            },
+        }
+        with pytest.raises(ValueError, match="Conflicting Trade Republic"):
+            persist_document(
+                connection, tenant_id=str(tenant_id), portfolio_id=str(portfolio_id),
+                source_format="trade_republic", source_filename=None,
+                source_content=b"conflicting synthetic evidence", records=[conflict],
+            )
+
         reversed_result = reverse_document(
             connection,
             source_document_id=first["source_document_id"],
@@ -392,13 +418,13 @@ def test_document_persistence_is_transactional_and_idempotent():
             "event_count": 0,
         }
         assert connection.execute(
-            "SELECT status FROM source_documents"
+            "SELECT status FROM source_documents WHERE id = %s", (first["source_document_id"],)
         ).fetchone() == ("REVERSED",)
         assert connection.execute(
             "SELECT count(*) FROM financial_events WHERE status = 'VOIDED'"
         ).fetchone() == (10,)
 
-        concurrent_content = source_content + b"\n"
+        concurrent_content = source_content + b"\n\n"
 
         def import_from_worker(_worker_number):
             with psycopg.connect(database_url, autocommit=True) as worker_connection:
@@ -427,4 +453,4 @@ def test_document_persistence_is_transactional_and_idempotent():
         ) == 1
         assert connection.execute(
             "SELECT count(*) FROM source_documents"
-        ).fetchone() == (2,)
+        ).fetchone() == (3,)

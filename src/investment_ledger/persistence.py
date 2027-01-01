@@ -99,7 +99,7 @@ def persist_document(
     duplicate source rows or financial events.
 
     A transaction-scoped PostgreSQL advisory lock serializes the existence check
-    and insert for the same portfolio/content hash. This closes the race where
+    and insert for the same portfolio, including overlapping documents. This closes the race where
     two workers could both observe no row before either worker commits.
     """
     content_sha256 = _document_hash(source_content)
@@ -120,10 +120,10 @@ def persist_document(
         connection.execute(
             """
             SELECT pg_advisory_xact_lock(
-                hashtextextended(%s || ':' || %s, 0)
+                hashtextextended(%s, 0)
             )
             """,
-            (str(portfolio_id), content_sha256),
+            (str(portfolio_id),),
         )
         existing = connection.execute(
             """
@@ -174,6 +174,7 @@ def persist_document(
             ),
         )
 
+        inserted_events = 0
         for record in records:
             source_record_data = record["source_record"]
             source_record_id = uuid4()
@@ -200,6 +201,36 @@ def persist_document(
             )
 
             event_data = record["financial_event"]
+            if source_format in {"trade_republic", "trade_republic_csv"}:
+                transaction_id = event_data.get("source_transaction_id")
+                if not transaction_id or transaction_id != source_record_data.get(
+                    "source_transaction_id"
+                ):
+                    raise ValueError("Trade Republic transaction identity is missing or inconsistent")
+                previous = connection.execute(
+                    """
+                    SELECT r.raw_row
+                    FROM financial_events e
+                    JOIN source_records r ON r.id = e.source_record_id
+                    JOIN source_documents d ON d.id = r.source_document_id
+                    WHERE e.portfolio_id = %s AND e.source_transaction_id = %s
+                      AND d.source_format IN ('trade_republic', 'trade_republic_csv')
+                      AND e.status <> 'VOIDED'
+                    """,
+                    (portfolio_id, transaction_id),
+                ).fetchall()
+                if previous:
+                    if len(previous) != 1 or previous[0][0] != source_record_data.get("raw_row", {}):
+                        raise ValueError("Conflicting Trade Republic transaction evidence")
+                    connection.execute(
+                        """
+                        UPDATE source_records SET normalization_status = 'DUPLICATE'
+                        WHERE id = %s
+                        """,
+                        (source_record_id,),
+                    )
+                    continue
+            inserted_events += 1
             event_period_id = event_data.get("portfolio_service_period_id")
             _validate_service_period(connection, portfolio_id, event_period_id)
             event_currency, original_currency = validate_event_currency_context(
@@ -324,5 +355,5 @@ def persist_document(
     return {
         "source_document_id": str(source_document_id),
         "inserted": True,
-        "event_count": len(records),
+        "event_count": inserted_events,
     }
