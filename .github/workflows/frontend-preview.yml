@@ -79,6 +79,8 @@ jobs:
           VITE_WORKOS_CLIENT_ID: ''
         run: npm run build -- --outDir dist-api-test
       - name: Browser smoke tests
+        env:
+          EXPECT_CONFIGURED_AUTH: ${{ github.event_name != 'pull_request' && vars.WORKOS_CLIENT_ID != '' }}
         run: |
           mkdir -p "$RUNNER_TEMP/browser-test"
           cp tests/browser-tooling/package*.json "$RUNNER_TEMP/browser-test/"

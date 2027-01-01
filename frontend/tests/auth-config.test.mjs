@@ -12,8 +12,9 @@ test("callback uses the deployed application base, not untrusted URL parameters"
   assert.equal(appRedirectUri("https://ajmeireles.github.io", "/thinknew-investments/"),
     "https://ajmeireles.github.io/thinknew-investments/");
 });
-test("logout falls back to the institutional site and accepts only HTTPS return URLs", () => {
-  assert.equal(institutionalSiteUrl("https://example.test/logout"), "https://example.test/logout");
-  assert.match(institutionalSiteUrl(undefined), /^https:\/\/ajmeireles\.github\.io\/thinknew-investments\/$/);
-  assert.match(institutionalSiteUrl("http://example.test"), /^https:\/\/ajmeireles\.github\.io\/thinknew-investments\/$/);
+test("logout permits only the approved institutional root", () => {
+  const root = "https://ajmeireles.github.io/thinknew-investments/";
+  for (const value of [root, undefined, "", " ", "https://example.test/logout", "http://example.test", "javascript:alert(1)", "https://ajmeireles.github.io/thinknew-investments/#/login", "https://ajmeireles.github.io/thinknew-investments/?redirect=evil", "https://user:pass@ajmeireles.github.io/thinknew-investments/"]) {
+    assert.equal(institutionalSiteUrl(value), root);
+  }
 });

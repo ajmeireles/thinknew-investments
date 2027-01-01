@@ -20,6 +20,8 @@ try {
     const token = tokens[scenario] ?? tokens["sign-in"];
     page.on("pageerror", error => errors.push(error.message));
     let authorize = 0, exchange = 0, logout = 0, sessionRequests = 0, challenge;
+    let refreshAccepted = 0, refreshRejected = 0, fixtureSessionActive = false;
+    const sessionMarker = {name:'workos-has-session',value:clientId,url:base};
     page.on("request", request => {
       if (request.url() === new URL("/v1/session", base).href) sessionRequests++;
     });
@@ -42,8 +44,22 @@ try {
         assert.match(challenge, /^[A-Za-z0-9_-]{43}$/);
         await route.fulfill({status:302, headers:{location:base+(scenario==="cancelled"?"?error=access_denied":"?code=synthetic-code")}});
       } else if (url.pathname === "/user_management/authenticate") {
-        exchange++;
         const body = route.request().postDataJSON();
+        if (body.grant_type === "refresh_token") {
+          assert.equal(scenario,"sign-in");
+          assert.equal(body.client_id,clientId);
+          assert.equal("refresh_token" in body,false);
+          const headers = {"access-control-allow-origin":new URL(base).origin,"access-control-allow-credentials":"true"};
+          if (fixtureSessionActive) {
+            refreshAccepted++;
+            await route.fulfill({status:200,headers,json:{user:{object:"user",id:subject,email:"demo@example.invalid",email_verified:true,first_name:"Demo",last_name:"User"},access_token:token,refresh_token:"synthetic-refresh",authentication_method:"GoogleOAuth"}});
+          } else {
+            refreshRejected++;
+            await route.fulfill({status:401,headers,json:{error:"invalid_grant",error_description:"Synthetic revoked session"}});
+          }
+          return;
+        }
+        exchange++;
         assert.equal(body.client_id, clientId);
         assert.equal(body.grant_type, "authorization_code");
         assert.equal(body.code, "synthetic-code");
@@ -57,6 +73,7 @@ try {
         }
       } else if (url.pathname === "/user_management/sessions/logout") {
         logout++;
+        fixtureSessionActive = false;
         assert.equal(url.searchParams.get("session_id"), "session_test");
         assert.equal(url.searchParams.get("return_to"), institutional);
         await route.fulfill({contentType:"text/html",body:`<script>location.replace(${JSON.stringify(institutional)})</script>`});
@@ -103,29 +120,62 @@ try {
       await page.getByText(expected, {exact:true}).waitFor();
       assert.equal(sessionRequests, 2);
       if (scenario==="sign-up") await page.screenshot({path:join(evidence,"09-auth-synthetic-session.png"),fullPage:true});
+      if (scenario === "sign-in") {
+        // Model the provider session marker, not a real provider cookie or credential.
+        fixtureSessionActive = true;
+        await page.context().addCookies([sessionMarker]);
+        await page.goto(base+"#/app");
+        await page.reload();
+        await page.locator(".profile-identity").getByText("demo@example.invalid",{exact:true}).waitFor();
+        assert.equal(refreshAccepted,1);
+        assert.equal(exchange,1);
+        await page.getByRole("button",{name:"Account",exact:true}).click();
+        await page.getByRole("menuitem",{name:"Account access"}).click();
+        await page.getByText(expected,{exact:true}).waitFor();
+      }
+      const requestsBeforeLogout = sessionRequests;
       await page.getByRole("button",{name:"Sign out",exact:true}).click();
       await page.waitForURL(institutional);
       await page.getByRole("heading",{name:"Institutional homepage fixture"}).waitFor();
+      await page.goBack({waitUntil:"domcontentloaded"});
+      if (new URL(page.url()).origin === new URL(base).origin) {
+        // History may return to the institutional root or an expired callback, not necessarily login.
+        await page.locator(".institutional, .tn-login, button:enabled").first().waitFor();
+        assert.equal(await page.locator(".shell").count(),0);
+        assert.equal(await page.locator(".profile-identity").count(),0);
+      }
       await page.goto(base);
       await page.getByRole("heading",{name:"O seu património, finalmente com memória."}).waitFor();
       await page.goto(base+"#/app");
       await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
+      await page.reload();
+      await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
+      await page.locator("button:enabled").filter({hasText:/^Iniciar sessão$/}).waitFor();
+      assert.equal(await page.locator(".shell").count(),0);
       assert.equal(logout,1);
-      assert.equal(sessionRequests,2);
+      assert.equal(sessionRequests,requestsBeforeLogout);
+      if (scenario === "sign-in") {
+        assert.ok(refreshRejected >= 1,"stale session marker must trigger a rejected refresh");
+        assert.equal(refreshAccepted,1);
+        assert.equal(exchange,1);
+      }
     } else if (scenario === "unverified") {
-      await page.getByText("This demo session is not a supported verified personal sign-in.").waitFor();
-      assert.equal(await page.locator(".profile-identity").textContent(),"Account");
+      await page.getByText("Esta sessão não é suportada.",{exact:true}).waitFor();
+      assert.equal(await page.locator(".shell").count(),0);
       assert.equal(sessionRequests,0);
-      await page.getByRole("button",{name:"Sign out",exact:true}).click();
+      await page.getByRole("button",{name:"Terminar sessão",exact:true}).click();
       await page.waitForURL(institutional);
       await page.getByRole("heading",{name:"Institutional homepage fixture"}).waitFor();
-      await page.goto(base);
-      await page.getByRole("heading",{name:"O seu património, finalmente com memória."}).waitFor();
       await page.goto(base+"#/app");
       await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
+      await page.reload();
+      await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
+      await page.locator("button:enabled").filter({hasText:/^Iniciar sessão$/}).waitFor();
+      assert.equal(await page.locator(".shell").count(),0);
       assert.equal(logout,1);
     } else {
-      await page.getByText("Sign-in did not complete. Please try again.",{exact:true}).waitFor();
+      await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
+      assert.equal(await page.locator(".shell").count(),0);
       assert.equal(await page.getByText("Signed in as", {exact:false}).count(),0);
       assert.equal(exchange,scenario==="rejected"?1:0);
       assert.equal(authorize,scenario==="unsolicited"?0:1);
@@ -134,7 +184,7 @@ try {
     assert.deepEqual(errors,[]);
     await page.close();
   }
-  await writeFile(join(evidence,"auth-acceptance.md"), `# Account acceptance\n\nRevision: ${process.env.GITHUB_SHA ?? "local"}\n\nPASS: SDK registration and login authorization URLs, S256 PKCE exchange, synthetic identity display, callback cleanup, synthetic institutional logout navigation and history/reload identity clearing, rejection, cancellation, unsolicited callback, no WorkOS tokens stored in localStorage; actual local FastAPI signature verification and synthetic tenant authorization, automatic session verification, navigation without duplicate requests, retry, header identity and logout clearing, unverified identity rejection, unknown tenant denial, API unavailability and invalid signature denial. All WorkOS requests intercepted; no real authentication, MFA, cookie refresh or provider configuration qualified.\n`);
+  await writeFile(join(evidence,"auth-acceptance.md"), `# Account acceptance\n\nRevision: ${process.env.GITHUB_SHA ?? "local"}\n\nPASS: SDK registration and login authorization URLs, S256 PKCE exchange, synthetic identity display, callback cleanup, synthetic institutional logout navigation and anonymous direct-route denial, rejection, cancellation, unsolicited callback, no WorkOS tokens stored in localStorage; actual local FastAPI signature verification and synthetic tenant authorization, automatic session verification, navigation without duplicate requests, retry, header identity and logout clearing, unverified identity rejection, unknown tenant denial, API unavailability and invalid signature denial. PASS: sign-in session restoration after reload using the SDK cookie-marker contract, followed by logout and rejection of a stale marker against a simulated revoked provider session. All WorkOS requests intercepted; no real authentication, MFA, provider cookie behavior, provider-side revocation or provider configuration qualified.\n`);
   console.log("Auth browser acceptance PASS (intercepted WorkOS endpoints only)");
 } finally {
   await browser.close();

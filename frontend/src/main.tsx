@@ -44,7 +44,7 @@ function InvestmentsApp() {
 
   return <div className={`shell theme-${theme} palette-${palette} density-${density}`}>
     <aside className={`side ${navCollapsed ? "collapsed" : ""}`}>
-      <div className="logo"><div className="logo-mark">TN</div><span>ThinkNew</span></div>
+      <div className="logo"><img className="logo-mark" src={`${import.meta.env.BASE_URL}tni_insignia.svg`} alt="" /><span>ThinkNew Financial</span></div>
       <div className="nav-title">Portfolio</div>
       <nav className="nav">
         <a className={page === "overview" ? "active" : ""} aria-label="Overview" href="#overview" onClick={e => { e.preventDefault(); navigate("overview"); }} aria-current={page === "overview" ? "page" : undefined}><span className="icon">⌂</span><span>Overview</span></a>
@@ -59,7 +59,7 @@ function InvestmentsApp() {
     </aside>
     <main className="main">
       <header className="top">
-        <div className="top-left"><button className="icon-button menu-button" aria-label={navCollapsed ? "Open menu" : "Close menu"} onClick={() => setNavCollapsed(value => !value)}>{navCollapsed ? "☰" : "☰"}</button><div className="brand-title">ThinkNew Investments</div><div className="crumb">{page === "overview" ? "Portfolio / Overview" : page === "holdings" ? "Portfolio / Demo portfolio" : page === "account" ? "Workspace / Account" : "Research / Instruments"}</div></div>
+        <div className="top-left"><button className="icon-button menu-button" aria-label={navCollapsed ? "Open menu" : "Close menu"} onClick={() => setNavCollapsed(value => !value)}>{navCollapsed ? "☰" : "☰"}</button><div className="brand-title">ThinkNew Financial</div><div className="crumb">{page === "overview" ? "Portfolio / Overview" : page === "holdings" ? "Portfolio / Demo portfolio" : page === "account" ? "Workspace / Account" : "Research / Instruments"}</div></div>
         <div className="top-right">
           <button className="top-control" aria-label="Language" disabled title="Translations not implemented">English</button>
           <div className="menu-anchor"><button className="icon-button" aria-label="Change theme" aria-haspopup="menu" aria-expanded={menu === "palette"} onClick={() => setMenu(menu === "palette" ? null : "palette")}>◉</button>{menu === "palette" && <div className="top-menu palette-menu" role="menu">{(Object.keys(paletteNames) as Palette[]).map(item => <button role="menuitem" key={item} className={item === palette ? "selected" : ""} onClick={() => { setPalette(item); setMenu(null); }}>{paletteNames[item]}</button>)}</div>}</div>
@@ -96,7 +96,7 @@ function App() {
 
   if (route === "institutional") return <InstitutionalHome />;
   if (route === "login") return <LoginPage />;
-  if (account.status === "anonymous" && !returningFromAuth) return <LoginPage />;
+  if (account.status !== "authenticated" && account.status !== "unconfigured") return <LoginPage />;
   return <InvestmentsApp />;
 }
 

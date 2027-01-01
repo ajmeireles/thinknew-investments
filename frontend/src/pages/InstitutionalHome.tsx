@@ -18,10 +18,10 @@ export function InstitutionalHome() {
         <nav className="institutional-links" aria-label="Navegação principal">
           <a href="#solucao">A solução</a>
           <a href="#funcionalidades">Funcionalidades</a>
-          <a href="#seguranca">Segurança</a>
+          <a href="#seguranca">Visão</a>
           <a href="#apoio">Apoio</a>
         </nav>
-        <a className="institutional-nav-cta" href="#/login">{account.status === "authenticated" ? "Abrir plataforma" : "Entrar"}</a>
+        <a className="institutional-nav-cta" href={account.status === "authenticated" ? "#/app" : "#/login"}>{account.status === "authenticated" ? "Abrir plataforma" : "Entrar"}</a>
       </div>
     </header>
 
@@ -31,9 +31,9 @@ export function InstitutionalHome() {
           <div>
             <div className="institutional-eyebrow">Global Wealth Management Platform</div>
             <h1>O seu património, finalmente com memória.</h1>
-            <p className="institutional-copy">A ThinkNew Financial transforma informação dispersa numa visão clara, auditável e preparada para decisões melhores — sem perder a história de cada movimento.</p>
+            <p className="institutional-copy">A ThinkNew Financial está a desenvolver uma plataforma para organizar informação financeira dispersa, preservar o histórico e apoiar decisões. Esta versão DEV contém apenas dados fictícios.</p>
             <div className="institutional-actions">
-              <a className="tn-button tn-primary" href="#/login">Conhecer a plataforma</a>
+              <a className="tn-button tn-primary" href={account.status === "authenticated" ? "#/app" : "#/login"}>Conhecer a plataforma</a>
               <a className="tn-button tn-secondary" href="#funcionalidades">Ver como funciona</a>
             </div>
             <div className="institutional-trust"><span>Construído pela <b>thinkNew</b></span><span>•</span><span>Portugal first</span></div>
@@ -41,7 +41,7 @@ export function InstitutionalHome() {
           <div className="institutional-terminal" aria-label="Pré-visualização da plataforma">
             <div className="institutional-terminal-bar"><span className="tn-dot"></span><span className="tn-dot"></span><span className="tn-dot"></span><span>thinknew-financial / overview</span></div>
             <div className="institutional-terminal-body">
-              <span className="tn-dash-label">Património acompanhado</span>
+              <span className="tn-dash-label">Demonstração · dados fictícios</span><span className="tn-dash-label">Património acompanhado</span>
               <strong className="tn-dash-number">€ 48.620,34</strong>
               <span className="tn-dash-change">+6,24% este ano</span>
               <div className="tn-chart"></div>
@@ -58,7 +58,7 @@ export function InstitutionalHome() {
       <section className="institutional-section" id="solucao">
         <div className="institutional-shell">
           <div className="institutional-section-head">
-            <div className="institutional-eyebrow">Uma fonte de verdade</div>
+            <div className="institutional-eyebrow">Visão do produto · funcionalidades em desenvolvimento</div>
             <h2>Menos folhas soltas. Mais controlo.</h2>
             <p>Uma base preparada para acompanhar carteiras, património e decisões com clareza, memória e continuidade.</p>
           </div>
@@ -78,16 +78,16 @@ export function InstitutionalHome() {
       <section className="institutional-statement" id="seguranca">
         <div className="institutional-shell institutional-statement-grid">
           <h2>Start small, think big.</h2>
-          <div><p>O futuro financeiro começa quando a informação deixa de se perder.</p><a className="tn-button tn-dark" href="#/login">Explorar a visão</a></div>
+          <div><p>O futuro financeiro começa quando a informação deixa de se perder.</p><a className="tn-button tn-dark" href={account.status === "authenticated" ? "#/app" : "#/login"}>Explorar a visão</a></div>
         </div>
       </section>
 
       <section className="institutional-bottom" id="apoio">
         <div className="institutional-shell institutional-bottom-grid">
           <div><a className="tn-brand" href="#inicio"><img src={`${import.meta.env.BASE_URL}tni_insignia.svg`} alt="" /><span>thinkNew<small>FINANCIAL</small></span></a><p>Gestão financeira com clareza, controlo e continuidade.</p></div>
-          <div><h3>Produto</h3><a href="#funcionalidades">Funcionalidades</a><a href="#seguranca">Visão</a><a href="#/login">Área reservada</a></div>
-          <div><h3>Conhecimento</h3><a href="#apoio">Documentação</a><a href="#apoio">Notas de versão</a><a href="#apoio">Perguntas frequentes</a></div>
-          <div><h3>Contacto</h3><a href="mailto:hello@thinknew.pt">hello@thinknew.pt</a><a href="#/login">Pedir demonstração</a></div>
+          <div><h3>Produto</h3><a href="#funcionalidades">Funcionalidades</a><a href="#seguranca">Visão</a><a href={account.status === "authenticated" ? "#/app" : "#/login"}>Área reservada</a></div>
+          <div><h3>Conhecimento</h3><a href="https://github.com/ajmeireles/thinknew-investments">Documentação do projeto</a><span>Notas de versão e FAQ — em preparação</span></div>
+          <div><h3>Contacto</h3><span>Contacto — em preparação</span><span>Demonstrações — em preparação</span></div>
         </div>
       </section>
     </main>
