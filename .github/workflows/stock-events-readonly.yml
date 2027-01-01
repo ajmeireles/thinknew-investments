@@ -4,6 +4,9 @@ on:
     branches: [test/stock-events-readonly]
     paths: [.github/workflows/stock-events-readonly.yml]
 permissions: {}
+concurrency:
+  group: stock-events-test-watchlist
+  cancel-in-progress: false
 jobs:
   probe:
     runs-on: ubuntu-latest
@@ -38,6 +41,27 @@ jobs:
           matches = [w for w in data if isinstance(w, dict) and any(isinstance(v, str) and v.strip().casefold().replace("–", "-").replace("—", "-") == "teste - tr" for v in w.values())]
           print("Watchlist count:", len(data))
           print("Dedicated test watchlist matches:", len(matches))
-          if len(matches) != 1:
-              raise SystemExit("Dedicated watchlist not uniquely identified")
+          if len(matches) > 1:
+              raise SystemExit("Ambiguous test watchlist")
+          if len(matches) == 1:
+              print("Test watchlist already exists")
+          else:
+              request = urllib.request.Request("https://stockevents.app/api/v1/watchlists", data=json.dumps({"name": "Teste - TR"}).encode(), headers={"Authorization": "Bearer " + key, "Accept": "application/json", "Content-Type": "application/json"}, method="POST")
+              try:
+                  with opener.open(request, timeout=20) as response:
+                      print("Creation HTTP", response.status)
+              except urllib.error.HTTPError as exc:
+                  raise SystemExit(f"Creation HTTP {exc.code}; response withheld")
+              except Exception:
+                  raise SystemExit("Creation outcome unknown; verify before retry")
+              with opener.open(req, timeout=20) as response:
+                  result = json.load(response)
+              if isinstance(result, dict):
+                  result = result.get("watchlists", result.get("data"))
+              if not isinstance(result, list):
+                  raise SystemExit("Unexpected verification response")
+              matches = [w for w in result if isinstance(w, dict) and any(isinstance(v, str) and v == "Teste - TR" for v in w.values())]
+              print("Verified test watchlist matches:", len(matches))
+              if len(matches) != 1:
+                  raise SystemExit("Creation not verified")
           PY
