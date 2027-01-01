@@ -106,10 +106,14 @@ try {
       await page.getByRole("button",{name:"Sign out",exact:true}).click();
       await page.waitForURL(institutional);
       await page.getByRole("heading",{name:"Institutional homepage fixture"}).waitFor();
+      await page.goBack({waitUntil:"domcontentloaded"});
       await page.goto(base);
       await page.getByRole("heading",{name:"O seu património, finalmente com memória."}).waitFor();
       await page.goto(base+"#/app");
       await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
+      await page.reload();
+      await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
+      assert.equal(await page.locator(".shell").count(),0);
       assert.equal(logout,1);
       assert.equal(sessionRequests,2);
     } else if (scenario === "unverified") {
@@ -121,6 +125,9 @@ try {
       await page.getByRole("heading",{name:"Institutional homepage fixture"}).waitFor();
       await page.goto(base+"#/app");
       await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
+      await page.reload();
+      await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
+      assert.equal(await page.locator(".shell").count(),0);
       assert.equal(logout,1);
     } else {
       await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
