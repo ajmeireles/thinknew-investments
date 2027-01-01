@@ -66,6 +66,7 @@ button:disabled{cursor:not-allowed;opacity:.65}.nav a[aria-disabled=true]{cursor
 
 /* Readable brand actions, keyboard focus and bounded transaction scrolling. */
 .tn-login-page{--tn-green:#34D59A;--tn-deep:#0B211A;--tn-off:#E4F1EB;--tn-muted:#405f53}
+.institutional .institutional-nav-cta{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
 .institutional .tn-primary{color:var(--tn-deep)}
 .institutional .tn-secondary{color:var(--tn-off)}
 .institutional-section .institutional-eyebrow{color:#167653}
