@@ -12,7 +12,7 @@ jobs:
       - name: Retrieve public API documentation without credentials
         run: |
           python - <<'PY'
-          import urllib.request
+          import urllib.request, gzip
           from html.parser import HTMLParser
           from urllib.parse import urljoin
           base="https://stockevents.app/pt/docs/api"
@@ -24,7 +24,8 @@ jobs:
           for url in (base,"https://stockevents.app/api/v1/openapi.yaml"):
               try:
                   with urllib.request.urlopen(url,timeout=20) as res:
-                      s=res.read().decode()
+                      raw=res.read()
+                      s=(gzip.decompress(raw) if raw.startswith(bytes([31,139])) else raw).decode('utf-8')
                       print("PUBLIC",url,res.status,len(s))
                       if url==base:
                           Parser().feed(s)
@@ -35,5 +36,5 @@ jobs:
                           print(s)
               except Exception as e:
                   print(type(e).__name__,str(e))
-                  raise
+                  continue
           PY
