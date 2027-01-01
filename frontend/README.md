@@ -26,7 +26,8 @@ Before a local TypeScript build, install the Python package with server extras a
 
 ```sh
 python -c 'import json; from investment_ledger.http_api import app; print(json.dumps(app.openapi()))' > /tmp/thinknew-openapi.json
-npx --yes --package=openapi-typescript@7.8.0 openapi-typescript /tmp/thinknew-openapi.json -o src/features/api/contract.generated.ts
+ # Candidate generator: see the exact isolated generation procedure in
+ # .github/workflows/frontend-preview.yml (Hey API 0.99.0).
 ```
 
 CI generates these types before builds. This candidate workflow is not yet a locked reproducible toolchain; do not hand-edit generated types. Runtime response checks remain mandatory.

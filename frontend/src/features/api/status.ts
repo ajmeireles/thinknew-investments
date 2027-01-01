@@ -1,6 +1,4 @@
-import type { operations } from "./contract.generated";
-
-type Capabilities = operations["getCapabilities"]["responses"][200]["content"]["application/json"];
+import type { GetCapabilitiesResponse as Capabilities } from "./contract.generated";
 
 function isFoundationCapabilities(value: unknown): value is Capabilities {
   if (!value || typeof value !== "object") return false;
