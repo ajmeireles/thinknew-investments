@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import jwt
 import pytest
@@ -13,7 +13,7 @@ def key():
 
 
 def claims():
-    now = int(datetime.now(timezone.utc).timestamp())
+    now = int(datetime.now(UTC).timestamp())
     return {"iss": "https://api.workos.com/user_management/client_fixture",
             "sub": "user_fixture", "client_id": "client_fixture",
             "sid": "session_fixture", "iat": now, "exp": now + 300}
@@ -50,3 +50,23 @@ def test_missing_expiry(key):
 
 def test_unsigned_token(key):
     assert verify(jwt.encode(claims(), "", algorithm="none"), key) is None
+
+
+def test_http_session_with_signed_token(key, monkeypatch):
+    from cryptography.hazmat.primitives import serialization
+    from fastapi.testclient import TestClient
+
+    from investment_ledger.http_api import app
+
+    monkeypatch.setenv("WORKOS_TOKEN_ISSUER", claims()["iss"])
+    monkeypatch.setenv("WORKOS_CLIENT_ID", "client_fixture")
+    monkeypatch.setenv("WORKOS_TOKEN_PUBLIC_KEY", key.public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo,
+    ).decode())
+    client = TestClient(app)
+    token = jwt.encode(claims(), key, algorithm="RS256")
+    response = client.get("/v1/session", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 200
+    assert response.json() == {"subject": "user_fixture"}
+    expired = jwt.encode(claims() | {"exp": 1}, key, algorithm="RS256")
+    assert client.get("/v1/session", headers={"Authorization": f"Bearer {expired}"}).status_code == 401

@@ -5,6 +5,9 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 from typing import Annotated, Literal
 from collections.abc import Callable
+import os
+
+from investment_ledger.workos_tokens import verify_access_token
 
 
 class Health(BaseModel):
@@ -37,7 +40,17 @@ class SessionIdentity(BaseModel):
 # No provider is configured by default. Only a trusted server-side verifier
 # may establish identity; browser claims are never accepted as identity.
 def get_identity_verifier() -> Callable[[str], SessionIdentity | None]:
-    raise HTTPException(status_code=503, detail="Identity verification unavailable")
+    issuer = os.getenv("WORKOS_TOKEN_ISSUER")
+    client_id = os.getenv("WORKOS_CLIENT_ID")
+    public_key = os.getenv("WORKOS_TOKEN_PUBLIC_KEY")
+    if not issuer or not client_id or not public_key:
+        raise HTTPException(status_code=503, detail="Identity verification unavailable")
+
+    def verify(token: str) -> SessionIdentity | None:
+        subject = verify_access_token(token, public_key, issuer=issuer, client_id=client_id)
+        return SessionIdentity(subject=subject) if subject else None
+
+    return verify
 
 
 bearer = HTTPBearer(auto_error=False)
