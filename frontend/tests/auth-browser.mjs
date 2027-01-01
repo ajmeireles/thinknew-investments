@@ -108,8 +108,10 @@ try {
       await page.getByRole("heading",{name:"Institutional homepage fixture"}).waitFor();
       await page.goBack({waitUntil:"domcontentloaded"});
       if (new URL(page.url()).origin === new URL(base).origin) {
-        await page.getByRole("button",{name:"Iniciar sessão",exact:true}).filter({visible:true}).waitFor();
+        // History may return to the institutional root or an expired callback, not necessarily login.
+        await page.locator(".institutional, .tn-login, button:enabled").first().waitFor();
         assert.equal(await page.locator(".shell").count(),0);
+        assert.equal(await page.locator(".profile-identity").count(),0);
       }
       await page.goto(base);
       await page.getByRole("heading",{name:"O seu património, finalmente com memória."}).waitFor();
