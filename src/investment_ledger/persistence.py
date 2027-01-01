@@ -5,10 +5,11 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import date
+from decimal import Decimal
 from typing import Any
 from uuid import uuid4
 
-from investment_ledger.currency import validate_event_currency_context
+from investment_ledger.currency import normalize_currency_code, validate_event_currency_context
 from investment_ledger.database import set_tenant_context
 
 
@@ -24,6 +25,40 @@ def _as_date(value: str | None) -> date | None:
 def _document_hash(content: str | bytes) -> str:
     payload = content.encode("utf-8") if isinstance(content, str) else content
     return hashlib.sha256(payload).hexdigest()
+
+
+def _persist_dividend_details(connection, event_id, event_data, details):
+    if event_data.get("event_type") != "DIVIDEND" or details.get("income_kind", "DIVIDEND") != "DIVIDEND":
+        raise ValueError("Only dividend distribution details are supported")
+    if details.get("evidence_source_document_id") is not None:
+        raise ValueError("External evidence references are not supported")
+    quantity = details["entitlement_quantity"]
+    amount = details["distribution_per_unit_amount"]
+    gross = details.get("gross_original_amount")
+    for value in (quantity, amount, gross):
+        if value is not None and (
+            not isinstance(value, Decimal) or not value.is_finite()
+        ):
+            raise ValueError("Distribution amounts must be finite Decimal values")
+    currency = normalize_currency_code(details["distribution_unit_currency"])
+    gross_currency = normalize_currency_code(details.get("gross_original_currency"))
+    if currency is None or (gross is None) != (gross_currency is None):
+        raise ValueError("Distribution currency or original amount/currency pair is invalid")
+    connection.execute(
+        """
+        INSERT INTO income_distribution_details (
+            financial_event_id, income_kind, entitlement_quantity,
+            distribution_per_unit_amount, distribution_unit_currency,
+            gross_original_amount, gross_original_currency, ex_date,
+            record_date, calculation_status
+        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        """,
+        (
+            event_id, "DIVIDEND", quantity, amount, currency, gross,
+            gross_currency, _as_date(details.get("ex_date")),
+            _as_date(details.get("record_date")), details["calculation_status"],
+        ),
+    )
 
 
 def persist_document(
@@ -239,6 +274,12 @@ def persist_document(
                     json.dumps(event_data.get("normalization_warnings", [])),
                 ),
             )
+
+            if "income_distribution_details" in record:
+                _persist_dividend_details(
+                    connection, financial_event_id, event_data,
+                    record["income_distribution_details"],
+                )
 
             for tax_data in record.get("tax_records", []):
                 connection.execute(
