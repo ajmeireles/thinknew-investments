@@ -43,6 +43,10 @@ def jwks_client(client_id: str) -> PyJWKClient:
     )
 
 
+class JWKSUnavailableError(Exception):
+    """Trusted JWKS service is temporarily unreachable; deny the request."""
+
+
 def verify_jwks_token(token: str, *, issuer: str, client_id: str) -> str | None:
     if len(token) > 16384:
         return None
@@ -51,6 +55,8 @@ def verify_jwks_token(token: str, *, issuer: str, client_id: str) -> str | None:
         if header.get("alg") != "RS256" or not isinstance(header.get("kid"), str):
             return None
         key = jwks_client(client_id).get_signing_key_from_jwt(token).key
-    except (jwt.PyJWTError, ValueError, URLError, TimeoutError, OSError, http.client.HTTPException):
+    except (jwt.PyJWKClientConnectionError, URLError, TimeoutError, OSError, http.client.HTTPException) as exc:
+        raise JWKSUnavailableError from exc
+    except (jwt.PyJWTError, ValueError):
         return None
     return verify_access_token(token, key, issuer=issuer, client_id=client_id)
