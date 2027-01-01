@@ -49,6 +49,16 @@ jobs:
         env:
           VITE_WORKOS_CLIENT_ID: client_TESTONLY123
         run: npm run build -- --outDir dist-auth-test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install local API
+        run: python -m pip install -e '../[server]'
+      - name: Build local API integration fixture
+        env:
+          VITE_API_BASE_URL: http://127.0.0.1:4175
+          VITE_WORKOS_CLIENT_ID: ''
+        run: npm run build -- --outDir dist-api-test
       - name: Browser smoke tests
         run: |
           mkdir -p "$RUNNER_TEMP/browser-test"
@@ -69,6 +79,21 @@ jobs:
           if [ "$ready" != true ]; then cat "$RUNNER_TEMP/frontend-server.log" "$RUNNER_TEMP/auth-server.log"; exit 1; fi
           node tests/browser-smoke.mjs
           node tests/auth-browser.mjs
+          python -m uvicorn investment_ledger.http_api:app --host 127.0.0.1 --port 8000 > "$RUNNER_TEMP/api.log" 2>&1 &
+          api_pid=$!
+          npm exec -- vite preview --host 127.0.0.1 --port 4175 --strictPort --outDir dist-api-test > "$RUNNER_TEMP/api-preview.log" 2>&1 &
+          preview_pid=$!
+          trap 'kill "$server_pid" "$auth_pid" "$api_pid" "$preview_pid" 2>/dev/null || true' EXIT
+          ready=false
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:4175/v1/capabilities >/dev/null; then ready=true; break; fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then cat "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/api-preview.log"; exit 1; fi
+          node tests/api-browser.mjs
+          kill "$api_pid"
+          wait "$api_pid" || true
+          API_OFFLINE=1 node tests/api-browser.mjs
       - name: Upload functional acceptance evidence
         if: always()
         uses: actions/upload-artifact@v4
