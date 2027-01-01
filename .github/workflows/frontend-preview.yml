@@ -33,9 +33,8 @@ jobs:
         with:
           node-version: '24'
       - run: npm install --no-audit --no-fund
-      - name: Dependency audit (diagnostic)
+      - name: Dependency audit (high and critical gate)
         run: npm audit --audit-level=high
-        continue-on-error: true
       - run: npm test
       - run: npm run build
       - name: Preserve generated dependency lock for review
