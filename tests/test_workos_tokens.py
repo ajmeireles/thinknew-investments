@@ -125,17 +125,18 @@ def test_jwks_transport_failure_fails_closed(key, monkeypatch, failure):
     monkeypatch.delenv("WORKOS_TOKEN_PUBLIC_KEY", raising=False)
     signed = jwt.encode(claims(), key, algorithm="RS256", headers={"kid": "kid_fixture"})
 
-    # A provider outage must not raise a server exception or grant access.
-    assert workos_tokens.verify_jwks_token(
-        signed, issuer=claims()["iss"], client_id="client_fixture",
-    ) is None
+    # An unavailable JWKS service is a controlled 503, not an invalid-credential 401.
+    with pytest.raises(workos_tokens.JWKSUnavailableError):
+        workos_tokens.verify_jwks_token(
+            signed, issuer=claims()["iss"], client_id="client_fixture",
+        )
     app.dependency_overrides[get_tenant_binding] = lambda: {"user_fixture": "00000000-0000-0000-0000-000000000001"}.get
     try:
         response = TestClient(app, raise_server_exceptions=True).get(
             "/v1/session", headers={"Authorization": f"Bearer {signed}"},
         )
-        assert response.status_code == 401
-        assert response.headers["WWW-Authenticate"] == "Bearer"
+        assert response.status_code == 503
+        assert response.json() == {"detail": "Identity verification temporarily unavailable"}
         assert response.headers["Cache-Control"] == "no-store"
     finally:
         app.dependency_overrides.pop(get_tenant_binding, None)
