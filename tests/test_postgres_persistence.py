@@ -381,6 +381,17 @@ def test_document_persistence_is_transactional_and_idempotent():
                 (portfolio_id,),
             )
 
+        with pytest.raises(psycopg.errors.RaiseException, match="document provenance is immutable"), connection.transaction():
+            connection.execute(
+                "UPDATE source_documents SET source_format = 'other' WHERE id = %s",
+                (first["source_document_id"],),
+            )
+        with pytest.raises(psycopg.errors.RaiseException, match="source provenance is immutable"), connection.transaction():
+            connection.execute(
+                "UPDATE source_records SET source_transaction_id = 'changed' WHERE source_document_id = %s",
+                (first["source_document_id"],),
+            )
+
         # Direct SQL must not bypass the account-scoped unique index.
         with pytest.raises(psycopg.errors.UniqueViolation), connection.transaction():
             duplicate_source = connection.execute(
