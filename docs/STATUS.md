@@ -10,6 +10,13 @@
 
 PR #36 is the sole active PR; #31 and #34 were closed without merge, preserving history. Issue #33 remains open. The static frontend prototype was superseded by React. The exact cleanup revision `916abc059f3c4a419a369ea0e2998db6ae5beadc` passed [backend CI](https://github.com/ajmeireles/thinknew-investments/actions/runs/53125234344), [frontend CI](https://github.com/ajmeireles/thinknew-investments/actions/runs/53125234363) and [Pages deployment](https://github.com/ajmeireles/thinknew-investments/actions/runs/53125229225).
 
+### Consolidation qualification — 2027-01-01
+
+- Revision `327ab44026ac751da35d1fdccf1c046d842c283d`: [backend CI](https://github.com/ajmeireles/thinknew-investments/actions/runs/53126290709) passed (151 regular tests, 8 database-only skips; 159 PostgreSQL tests, no skips). [Frontend CI](https://github.com/ajmeireles/thinknew-investments/actions/runs/53126290692) passed.
+- Static structure diagnostics: 40 modules, zero detected static import cycles and zero identical AST function body groups of at least three statements. Ruff reported 31 complexity/style findings before adding the audit script. These checks do not establish runtime reachability or semantic duplication.
+- Retain Python directory structure; no speculative moves or persistence refactoring in this consolidation. Revisit persistence complexity when a concrete functional change requires it.
+- Frontend pages and search logic separated; four search tests, committed npm lock, npm ci and blocking high/critical npm audit. Vite 6.4.6 correction yielded zero reported vulnerabilities in [run 53125962114](https://github.com/ajmeireles/thinknew-investments/actions/runs/53125962114). Pages deployment succeeded with locked dependencies in [run 53126181462](https://github.com/ajmeireles/thinknew-investments/actions/runs/53126181462). Browser interaction and independent review remain pending.
+
 ## Next
 
 1. Complete consolidation: static analysis, dependency qualification, frontend interaction tests and independent review. Avoid speculative directory moves.
