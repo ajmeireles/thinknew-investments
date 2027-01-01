@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 
@@ -10,13 +10,13 @@ await mkdir(evidence, {recursive:true});
 const base = "http://127.0.0.1:4174/thinknew-investments/";
 const clientId = "client_TESTONLY123";
 const browser = await chromium.launch({executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined});
-const b64 = value => Buffer.from(JSON.stringify(value)).toString("base64url");
-const now = Math.floor(Date.now()/1000);
-const token = [b64({alg:"RS256",typ:"JWT"}), b64({sub:"user_test",sid:"session_test",iat:now,exp:now+300,client_id:clientId}), "test-signature"].join(".");
+const tokens = JSON.parse(await readFile(join(process.env.RUNNER_TEMP, "synthetic-session-tokens.json"), "utf8"));
 try {
-  for (const scenario of ["sign-up", "sign-in", "rejected", "unsolicited", "cancelled"]) {
+  for (const scenario of ["sign-up", "sign-in", "unbound", "invalid-token", "rejected", "unsolicited", "cancelled"]) {
     const page = await browser.newPage();
     const errors = [];
+    const subject = scenario === "unbound" ? "user_unbound" : "user_test";
+    const token = tokens[scenario] ?? tokens["sign-in"];
     page.on("pageerror", error => errors.push(error.message));
     let authorize = 0, exchange = 0, logout = 0, challenge;
     // Every WorkOS request is intercepted: no live user, credentials or provider call.
@@ -45,7 +45,7 @@ try {
         if (scenario==="rejected") {
           await route.fulfill({status:400,headers,json:{error:"invalid_grant",error_description:"Synthetic denial"}});
         } else {
-          await route.fulfill({status:200,headers,json:{user:{object:"user",id:"user_test",email:"demo@example.invalid",email_verified:true,first_name:"Demo",last_name:"User"},access_token:token,refresh_token:"synthetic-refresh",authentication_method:"GoogleOAuth"}});
+          await route.fulfill({status:200,headers,json:{user:{object:"user",id:subject,email:"demo@example.invalid",email_verified:true,first_name:"Demo",last_name:"User"},access_token:token,refresh_token:"synthetic-refresh",authentication_method:"GoogleOAuth"}});
         }
       } else if (url.pathname === "/user_management/sessions/logout") {
         logout++;
@@ -66,13 +66,22 @@ try {
       if (scenario==="sign-up") await page.screenshot({path:join(evidence,"08-auth-entry.png"),fullPage:true});
       await page.getByRole("button",{name:scenario==="sign-up"?"Create account":"Sign in",exact:true}).click();
     }
-    if (scenario==="sign-up" || scenario==="sign-in") {
+    if (["sign-up", "sign-in", "unbound", "invalid-token"].includes(scenario)) {
       await page.getByText("Signed in as demo@example.invalid",{exact:true}).waitFor();
       assert.equal(authorize,1);
       assert.equal(exchange,1);
       assert.equal(await page.evaluate(()=>location.search),"");
       assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith("workos:"))),[]);
       assert.equal(await page.evaluate(()=>sessionStorage.getItem("workos:code-verifier")),null);
+      const expected = scenario === "unbound" ? "No authorized tenant for this session."
+        : scenario === "invalid-token" ? "API rejected the session."
+        : "API verified identity and synthetic tenant for this check.";
+      const response = page.waitForResponse(r => r.url() === new URL("/v1/session", base).href);
+      await page.getByRole("button", {name:"Check API session"}).click();
+      const result = await response;
+      assert.equal(result.status(), scenario === "unbound" ? 403 : scenario === "invalid-token" ? 401 : 200);
+      assert.equal(result.headers()["cache-control"], "no-store");
+      await page.getByText(expected, {exact:true}).waitFor();
       if (scenario==="sign-up") await page.screenshot({path:join(evidence,"09-auth-synthetic-session.png"),fullPage:true});
       await page.getByRole("button",{name:"Sign out",exact:true}).click();
       await page.waitForURL(base);
@@ -88,7 +97,7 @@ try {
     assert.deepEqual(errors,[]);
     await page.close();
   }
-  await writeFile(join(evidence,"auth-acceptance.md"), `# Account acceptance\n\nRevision: ${process.env.GITHUB_SHA ?? "local"}\n\nPASS: SDK registration and login authorization URLs, S256 PKCE exchange, synthetic identity display, callback cleanup, logout, rejection, cancellation, unsolicited callback, no WorkOS tokens stored in localStorage. All WorkOS requests intercepted; no real authentication, MFA, cookie refresh or provider configuration qualified.\n`);
+  await writeFile(join(evidence,"auth-acceptance.md"), `# Account acceptance\n\nRevision: ${process.env.GITHUB_SHA ?? "local"}\n\nPASS: SDK registration and login authorization URLs, S256 PKCE exchange, synthetic identity display, callback cleanup, logout, rejection, cancellation, unsolicited callback, no WorkOS tokens stored in localStorage; actual local FastAPI signature verification and synthetic tenant authorization, unknown tenant denial and invalid signature denial. All WorkOS requests intercepted; no real authentication, MFA, cookie refresh or provider configuration qualified.\n`);
   console.log("Auth browser acceptance PASS (intercepted WorkOS endpoints only)");
 } finally {
   await browser.close();

@@ -2,7 +2,7 @@
 
 An auditable, provider-neutral investment ledger for multiple brokers, portfolios and tenants. Start small: import and reconcile original broker records, maintain a provider-neutral ledger, and expose validated ledger information through the independent frontend. External interoperability is deferred; Stock Events is suspended until explicit PO instruction. The product direction includes an instrument catalogue and an independent portfolio frontend backed by a read-only API. Portugal is the initial market, not the limit of the architecture.
 
-The repository already includes normalized imports, PostgreSQL persistence, tenant isolation, custody-transfer lineage and deterministic FIFO BUY/SELL snapshots. Income/correction persistence, tenant isolation qualification, fiscal qualification and operational readiness remain incomplete. The React development preview uses synthetic fixtures; a minimal FastAPI HTTP foundation exposes health and capabilities only; local browser-to-API connectivity is tested; authenticated data access is not yet implemented.
+The repository already includes normalized imports, PostgreSQL persistence, tenant isolation, custody-transfer lineage and deterministic FIFO BUY/SELL snapshots. Income/correction persistence, tenant isolation qualification, fiscal qualification and operational readiness remain incomplete. The React development preview uses synthetic fixtures; a minimal FastAPI HTTP foundation exposes health, capabilities and a fail-closed session boundary; private data access is not implemented.
 
 ## Run locally
 
@@ -25,7 +25,7 @@ python -m pip install -e ".[dev,server]"
 uvicorn investment_ledger.http_api:app --host 127.0.0.1 --port 8000
 ```
 
-Open `/docs` for OpenAPI documentation. `/health` and `/v1/capabilities` are the only application endpoints. No authentication, database connection, CORS or deployment is qualified.
+Open `/docs` for OpenAPI documentation. `/health`, `/v1/capabilities` and `/v1/session` are the application endpoints. The session endpoint verifies WorkOS access tokens against the configured issuer and client ID, and denies tenant access without a trusted binding. The ordinary server has no membership source; only the disposable test fixture injects synthetic bindings. No live authentication, MFA assurance, database connection, CORS or API deployment is qualified.
 
 ## Project guide
 

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AuthKitProvider, useAuth } from "@workos-inc/authkit-react";
 import { appRedirectUri, parseClientId } from "./config";
+import { checkSession, sessionApiEnabled } from "./session";
 
 const clientId = parseClientId(import.meta.env.VITE_WORKOS_CLIENT_ID);
 const redirectUri = appRedirectUri(window.location.origin, import.meta.env.BASE_URL);
@@ -24,7 +25,7 @@ export function Account() {
 }
 
 function AccountContent({ expired }: { expired: boolean }) {
-  const { isLoading, user, impersonator, authenticationMethod, signIn, signUp, signOut } = useAuth();
+  const { isLoading, user, impersonator, authenticationMethod, signIn, signUp, signOut, getAccessToken } = useAuth();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
 
@@ -48,6 +49,8 @@ function AccountContent({ expired }: { expired: boolean }) {
       {user.emailVerified && !impersonator && authenticationMethod && supportedMethods.has(authenticationMethod) ? <>
         <p role="status">Signed in as {user.email}</p>
         <p>This is a demo identity only. Private portfolios and financial data are not connected.</p>
+        {sessionApiEnabled(import.meta.env.VITE_SESSION_API_ENABLED, window.location.origin) && !pending &&
+          <SessionCheck key={user.id} subject={user.id} getAccessToken={getAccessToken}/>}
       </> : <p role="alert">This demo session is not a supported verified personal sign-in.</p>}
       <button className="pill" disabled={pending} onClick={() => void start(() => signOut({returnTo: redirectUri}))}>Sign out</button>
     </> : <>
@@ -61,4 +64,22 @@ function AccountContent({ expired }: { expired: boolean }) {
     </>}
     {error && <p role="alert">Unable to complete the account action. Please reload and try again.</p>}
   </section>;
+}
+
+function SessionCheck({ subject, getAccessToken }: { subject: string; getAccessToken: () => Promise<string> }) {
+  const [result, setResult] = useState("");
+  const [checking, setChecking] = useState(false);
+  async function check() {
+    setChecking(true);
+    setResult("");
+    try {
+      setResult(await checkSession(getAccessToken, subject));
+    } finally {
+      setChecking(false);
+    }
+  }
+  return <div>
+    <button className="pill" disabled={checking} onClick={() => void check()}>Check API session</button>
+    <p role="status">{checking ? "Checking API session…" : result}</p>
+  </div>;
 }

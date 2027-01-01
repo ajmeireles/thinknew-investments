@@ -9,7 +9,7 @@ description = "Multi-broker, multi-portfolio investment ledger and normalization
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
-dependencies = ["fastapi>=0.115,<1"]
+dependencies = ["fastapi>=0.115,<1", "PyJWT[crypto]>=2.10.1,<3"]
 
 [project.scripts]
 import-trade-republic = "investment_ledger.cli:main"
