@@ -1,60 +1,24 @@
-name: Stock Events automatic dividend qualification
+name: Private Neon connectivity check
 on:
   push:
     branches: [test/stock-events-readonly]
     paths: [.github/workflows/stock-events-readonly.yml]
 permissions: {}
-concurrency:
-  group: stock-events-test-watchlist
-  cancel-in-progress: false
 jobs:
-  qualify:
+  verify:
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
-      - name: Verify isolated watchlist and synthetic cash round trip
+      - name: Verify existing database secret without disclosing data
         env:
-          STOCK_EVENTS_API_KEY: ${{ secrets.STOCK_EVENTS_API_KEY }}
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          PGOPTIONS: "-c default_transaction_read_only=on -c statement_timeout=15000"
         run: |
-          python - <<'PY'
-          import os, json, urllib.request, urllib.parse, urllib.error
-          from decimal import Decimal
-          class NoRedirect(urllib.request.HTTPRedirectHandler):
-              def redirect_request(self, *args, **kwargs):
-                  return None
-          opener = urllib.request.build_opener(NoRedirect())
-          def call(path, method="GET", body=None, idem=None, allow_conflict=False):
-              headers = {"Authorization": "Bearer " + os.environ["STOCK_EVENTS_API_KEY"], "Accept": "application/json", "Content-Type": "application/json"}
-              if idem: headers["Idempotency-Key"] = idem
-              req = urllib.request.Request("https://stockevents.app/api/v1" + path, headers=headers, method=method, data=json.dumps(body).encode() if body is not None else None)
-              try:
-                  with opener.open(req, timeout=20) as res:
-                      raw = res.read()
-                      print(method, "HTTP", res.status)
-                      return json.loads(raw, parse_float=Decimal) if raw else None
-              except urllib.error.HTTPError as e:
-                  if e.code == 409 and allow_conflict:
-                      print("Duplicate request HTTP 409")
-                      return None
-                  raise SystemExit(f"{method} HTTP {e.code}; body withheld") from None
-          def data(obj):
-              return obj["data"] if isinstance(obj, dict) and "data" in obj else obj
-          ws=[w for w in data(call("/watchlists")) if w.get("name")=="Teste - TR" and not w.get("isDeleted")]
-          assert len(ws)==1
-          wid=ws[0]["id"]
-          path="/watchlists/"+urllib.parse.quote(wid,safe="")
-          w=data(call(path))
-          assert w.get("share") is False and w.get("inCombinedView") is False
-          q="/transactions?"+urllib.parse.urlencode({"watchlistId":wid})
-          rows=data(call(q))
-          assert len(rows)==4 and all(str(t.get("notes","")).startswith("ThinkNew synthetic qualification") and t.get("symbol") in ("AAPL","CASH_USD") for t in rows)
-          symbols=data(call(path+"/symbols"))
-          assert {s["symbol"] for s in symbols}=={"AAPL","CASH_USD"}
-          for t in rows:
-              call("/transactions/"+urllib.parse.quote(t["id"],safe=""),"DELETE")
-          for s in symbols:
-              call(path+"/symbols/"+urllib.parse.quote(s["symbol"],safe=""),"DELETE")
-          assert not data(call(q))
-          assert not data(call(path+"/symbols"))
-          print("Synthetic portfolio empty PASS")
-          PY
+          set +x
+          test -n "$NEON_DATABASE_URL" || { echo "Secret unavailable"; exit 1; }
+          if psql "$NEON_DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM financial_events" >/dev/null 2>&1; then
+            echo "Neon read-only connectivity PASS"
+          else
+            echo "Neon connectivity or table access FAIL; details withheld"
+            exit 1
+          fi
