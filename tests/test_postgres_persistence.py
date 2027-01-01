@@ -325,7 +325,7 @@ def test_document_persistence_is_transactional_and_idempotent():
         invalid = dict(records[2])
         invalid["income_distribution_details"] = {
             **records[2]["income_distribution_details"],
-            "entitlement_quantity": Decimal("-1"),
+            "entitlement_quantity": Decimal(-1),
         }
         with pytest.raises(psycopg.errors.CheckViolation):
             persist_document(
