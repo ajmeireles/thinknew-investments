@@ -32,18 +32,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - name: Dependency audit (high and critical gate)
         run: npm audit --audit-level=high
       - run: npm test
       - run: npm run build
-      - name: Record public dependency lock for consolidation
-        run: node -e 'console.log("LOCK_JSON=" + JSON.stringify(require("./package-lock.json")))'
-      - name: Preserve generated dependency lock for review
-        uses: actions/upload-artifact@v4
-        with:
-          name: frontend-dependency-lock
-          path: frontend/package-lock.json
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/prototype/investments-frontend'
         uses: actions/upload-pages-artifact@v3
