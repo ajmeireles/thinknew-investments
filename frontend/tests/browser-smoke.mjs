@@ -132,6 +132,7 @@ try {
   await page.getByRole("button", {name:"Refresh", exact:true}).click();
   await page.getByRole("status").filter({hasText:"API not configured — synthetic preview only."}).waitFor();
   await page.getByRole("button", {name:"Account",exact:true}).click();
+  await page.getByRole("menuitem", {name:"Account access"}).click();
   const accountConfigured = await page.getByRole("button", {name:"Create account"}).count() === 1;
   if (accountConfigured) {
     await page.getByText("Use the secure WorkOS sign-in page to register or access your account.").waitFor();
