@@ -147,6 +147,8 @@ try {
       if (scenario === "sign-up") await page.screenshot({path:join(evidence,"10-account-header.png"),fullPage:true});
       // Session presentation: verified after explicit navigation to Account.
       await page.getByRole("button", {name:"Account",exact:true}).click();
+      assert.equal(await page.getByRole("heading", {name:"Instrument catalogue"}).count(), 1, "Opening the profile menu must preserve the current page");
+      assert.equal(sessionRequests, 1);
       await page.getByRole("menuitem", {name:"Account access"}).click();
       await page.getByText("Signed in as demo@example.invalid",{exact:true}).waitFor();
       await page.getByText(expected, {exact:true}).waitFor();
