@@ -30,7 +30,7 @@ jobs:
       group: frontend-build-${{ github.ref }}-${{ github.event_name }}
       cancel-in-progress: true
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: frontend
