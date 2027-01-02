@@ -184,14 +184,19 @@ jobs:
           from pathlib import Path
           p=Path("emulator-test.mjs")
           s=p.read_text()
-          s=s.replace("configFile:false,server:", "configFile:false,esbuild:{jsx:'automatic'},base:'/thinknew-investments/',server:")
-          s=s.replace("const app = base+'/emulator-test.html';","const app = base+'/thinknew-investments/';")
-          s=s.replace("await page.goto(app);","await page.addInitScript(()=>{const check=()=>{if(location.hash==='#/login')sessionStorage.setItem('intermediate','yes');};check();addEventListener('hashchange',check);});\n            await page.goto(app);",1)
-          s=s.replace("page.getByRole('button',{name:'Sign in',exact:true})","page.getByRole('link',{name:'Entrar',exact:true})")
-          s=s.replace("await page.getByText(email,{exact:true}).waitFor();","await page.getByRole('button',{name:'Account',exact:true}).waitFor();\n            assert.ok(await page.getByRole('button',{name:'Account',exact:true}).innerText().then(t=>t.includes(email)));",1)
-          s=s.replace("assert.equal(ws.sessions.count(),1);","assert.equal(ws.sessions.count(),1);\n            assert.equal(await page.evaluate(()=>sessionStorage.getItem('intermediate')),null);")
-          s=s.replace("await page.reload();\n  await page.getByText(email,{exact:true}).waitFor();","await page.reload();\n  await page.getByRole('link',{name:'Abrir plataforma',exact:true}).click();\n  await page.getByRole('button',{name:'Account',exact:true}).waitFor();")
-          s=s.replace("await page.getByRole('button',{name:'Sign out',exact:true}).click();","await page.getByRole('button',{name:'Account',exact:true}).click();\n            await page.getByRole('menuitem',{name:'Sign out',exact:true}).click();")
+          def replace_checked(source, expected, old, new, limit=-1):
+              actual=source.count(old)
+              if actual != expected:
+                  raise AssertionError(f"Expected {expected} occurrences, found {actual}: {old!r}")
+              return source.replace(old,new,limit)
+          s=replace_checked(s, 1, "configFile:false,server:", "configFile:false,esbuild:{jsx:'automatic'},base:'/thinknew-investments/',server:")
+          s=replace_checked(s, 1, "const app = base+'/emulator-test.html';","const app = base+'/thinknew-investments/';")
+          s=replace_checked(s, 1, "await page.goto(app);","await page.addInitScript(()=>{const check=()=>{if(location.hash==='#/login')sessionStorage.setItem('intermediate','yes');};check();addEventListener('hashchange',check);});\n            await page.goto(app);",1)
+          s=replace_checked(s, 3, "page.getByRole('button',{name:'Sign in',exact:true})","page.getByRole('link',{name:'Entrar',exact:true})")
+          s=replace_checked(s, 2, "await page.getByText(email,{exact:true}).waitFor();","await page.getByRole('button',{name:'Account',exact:true}).waitFor();\n            assert.ok(await page.getByRole('button',{name:'Account',exact:true}).innerText().then(t=>t.includes(email)));",1)
+          s=replace_checked(s, 1, "assert.equal(ws.sessions.count(),1);","assert.equal(ws.sessions.count(),1);\n            assert.equal(await page.evaluate(()=>sessionStorage.getItem('intermediate')),null);")
+          s=replace_checked(s, 1, "await page.reload();\n  await page.getByText(email,{exact:true}).waitFor();","await page.reload();\n  await page.getByRole('link',{name:'Abrir plataforma',exact:true}).click();\n  await page.getByRole('button',{name:'Account',exact:true}).waitFor();")
+          s=replace_checked(s, 1, "await page.getByRole('button',{name:'Sign out',exact:true}).click();","await page.getByRole('button',{name:'Account',exact:true}).click();\n            await page.getByRole('menuitem',{name:'Sign out',exact:true}).click();")
           p.write_text(s)
           PY
           VITE_WORKOS_CLIENT_ID=client_TESTONLY123 node emulator-test.mjs
