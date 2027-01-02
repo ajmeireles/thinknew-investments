@@ -48,3 +48,37 @@ test("email recipient and TTL controls",async()=>{
  await worker.email(mail("auth@qa.thinknew.pt",13),env);
  assert.equal(rejects,2);assert.equal(writes.length,1);assert.equal(writes[0][2].expirationTtl,600);assert.ok(writes[0][0].startsWith("qa-v1:"+now+":"));
 });
+
+const offline=async()=>{throw new Error("transport unavailable")};
+const snapshot=(overrides={})=>JSON.stringify({source:"https://token.actions.githubusercontent.com/.well-known/jwks",fetched_at_ms:now-1000,keys:[jwk],...overrides});
+test("fresh operator snapshot verifies signature only during network failure",async()=>{
+  assert.equal((await authorize(await token(),offline,now,snapshot())).run_id,"123");
+  await assert.rejects(authorize(await token({aud:"other"}),offline,now,snapshot()));
+  await assert.rejects(authorize(await token({}, {kid:"other"}),offline,now,snapshot()));
+  const t=await token();const parts=t.split(".");parts[2]=(parts[2][0]==="A"?"B":"A")+parts[2].slice(1);
+  await assert.rejects(authorize(parts.join("."),offline,now,snapshot()));
+});
+test("expired, future, foreign, malformed and absent snapshots fail closed",async()=>{
+  const t=await token();
+  for(const s of [undefined,"{}",snapshot({source:"https://example.invalid/jwks"}),snapshot({fetched_at_ms:now-7200000}),snapshot({fetched_at_ms:now+1}),snapshot({keys:[]})]){
+    await assert.rejects(authorize(t,offline,now,s));
+  }
+});
+test("live JWKS always prevails; never fallback on HTTP or key rejection",async()=>{
+  const t=await token();
+  for(const live of [async()=>new Response("",{status:503}),async()=>Response.json({keys:[]}),async()=>Response.json({invalid:true})]){
+    await assert.rejects(authorize(t,live,now,snapshot()));
+  }
+  assert.equal((await authorize(t,fetchKeys,now,"malformed")).run_id,"123");
+});
+test("snapshot cannot bypass mailbox request validation; probe never reads KV",async()=>{
+  const f=fixture();
+  const worker=makeWorker({fetchKeys:offline,clock});
+  f.env.GITHUB_OIDC_JWKS_SNAPSHOT=snapshot();
+  const t=await token();
+  assert.equal((await worker.fetch(new Request("https://qa.example.invalid/v1/qa-mail",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+t},body:"{}"}),f.env)).status,400);
+  assert.equal(f.reads(),0);
+  f.env.GITHUB_OIDC_JWKS_SNAPSHOT=snapshot({fetched_at_ms:now-7200000});
+  assert.equal((await worker.fetch(await request(t),f.env)).status,401);
+  assert.equal(f.reads(),0);
+});
