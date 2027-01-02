@@ -8,15 +8,17 @@ on:
       - 'frontend/**'
       - 'src/investment_ledger/**'
       - 'scripts/export_openapi.py'
-      - 'docs/api/openapi.json'
+      - 'scripts/verify_api_digest.py'
+      - 'docs/api/openapi.sha256'
       - 'pyproject.toml'
       - '.github/workflows/frontend-preview.yml'
   pull_request:
     paths:
       - 'src/investment_ledger/**'
       - 'pyproject.toml'
-      - 'docs/api/openapi.json'
+      - 'docs/api/openapi.sha256'
       - 'scripts/export_openapi.py'
+      - 'scripts/verify_api_digest.py'
       - 'frontend/**'
       - '.github/workflows/frontend-preview.yml'
   workflow_dispatch:
@@ -51,13 +53,8 @@ jobs:
       - name: Export authoritative OpenAPI contract
         run: |
           python -c 'import json; from investment_ledger.http_api import app; print(json.dumps(app.openapi(), sort_keys=True, indent=2))' > "$RUNNER_TEMP/openapi.json"
-      - name: Preserve OpenAPI contract evidence
-        uses: actions/upload-artifact@v4
-        with:
-          name: openapi-contract
-          path: ${{ runner.temp }}/openapi.json
-          retention-days: 7
-          if-no-files-found: error
+      - name: Validate OpenAPI contract digest
+        run: python ../scripts/verify_api_digest.py ../docs/api/openapi.sha256 "$RUNNER_TEMP/openapi.json"
       - name: Build unconfigured public preview
         if: github.ref != 'refs/heads/main'
         env:
@@ -125,11 +122,10 @@ jobs:
           path: ${{ runner.temp }}/frontend-acceptance/
           retention-days: 7
           if-no-files-found: error
-      - name: Include and validate static API reference
+      - name: Ensure generated API documentation is absent from public build
         run: |
-          python ../scripts/export_openapi.py dist/api-reference
-          diff -u ../docs/api/openapi.json dist/api-reference/openapi.json
-          diff -u "$RUNNER_TEMP/openapi.json" dist/api-reference/openapi.json
+          test ! -e dist/api-reference
+          test -z "$(find dist -type f \( -name openapi.json -o -name swagger.html -o -name redoc.html \) -print -quit)"
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
