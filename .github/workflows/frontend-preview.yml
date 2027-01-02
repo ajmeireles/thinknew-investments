@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - test/workos-emulator-qualification
     paths:
       - 'frontend/**'
       - 'src/investment_ledger/**'
