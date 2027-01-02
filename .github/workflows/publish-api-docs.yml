@@ -1,0 +1,94 @@
+name: Publish protected API documentation
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "docs/api/openapi.json"
+      - "scripts/export_openapi.py"
+      - "src/**"
+      - "pyproject.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-docs-r2-publish
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: docs-publish
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install package
+        run: python -m pip install .
+
+      - name: Generate and validate OpenAPI
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/api-reference
+          python scripts/export_openapi.py /tmp/api-reference
+          cmp --silent /tmp/api-reference/openapi.json docs/api/openapi.json
+
+      - name: Create integrity manifest
+        shell: bash
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          sha256sum docs/api/openapi.json | awk '{print $1}' > /tmp/openapi.sha256
+          python - <<'PY'
+          import json
+          import os
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          manifest = {
+              "schema_version": 1,
+              "project": "thinknew-investments",
+              "document": "openapi.json",
+              "source_repository": "ajmeireles/thinknew-investments",
+              "source_ref": "main",
+              "source_commit": os.environ["SOURCE_COMMIT"],
+              "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+              "sha256": Path("/tmp/openapi.sha256").read_text().strip(),
+              "content_type": "application/json",
+              "storage": "cloudflare-r2",
+              "visibility": "private",
+          }
+          Path("/tmp/manifest.json").write_text(
+              json.dumps(manifest, indent=2) + "\n",
+              encoding="utf-8",
+          )
+          PY
+
+      - name: Upload OpenAPI snapshot and manifest to private R2
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          command: >-
+            r2 object put thinknew-api-docs/investments/openapi.json
+            --file /tmp/api-reference/openapi.json
+            --content-type application/json
+      - name: Upload integrity manifest to private R2
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          command: >-
+            r2 object put thinknew-api-docs/investments/manifest.json
+            --file /tmp/manifest.json
+            --content-type application/json
