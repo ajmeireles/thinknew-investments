@@ -17,7 +17,7 @@ const clientId = "client_TESTONLY123";
 const sessionUrl = new URL("/v1/session", base).href;
 // Navigation contract (#69): the page shown after a completed callback. Authentication
 // assertions below must not depend on it.
-const POST_LOGIN_HEADING = "Account access";
+const POST_LOGIN_HEADING = "Investment overview";
 const sessionScenarios = ["sign-up", "sign-in", "unbound", "invalid-token", "unavailable"];
 const expectedSessionStatus = scenario => scenario === "unbound" ? 403 : scenario === "invalid-token" ? 401 : scenario === "unavailable" ? 503 : 200;
 const browser = await chromium.launch({executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined});
