@@ -114,3 +114,7 @@ button:disabled{cursor:not-allowed;opacity:.65}.nav a[aria-disabled=true]{cursor
 .shell.theme-dark .settings-drawer select { color-scheme: dark; }
 /* Alternative palettes define light accent surfaces; use a readable dark surface for their hover/selected states. */
 .shell.theme-dark:not(.palette-default):not(.palette-bw) { --brand-soft: #26364b; }
+
+@media (max-width: 580px) {
+  .shell .palette-menu { left: 0; right: auto; }
+}
