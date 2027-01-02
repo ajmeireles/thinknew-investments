@@ -10,8 +10,9 @@ permissions:
 jobs:
   emulator-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -46,3 +47,116 @@ jobs:
             await emulator.close();
           }
           JS
+      - name: Install locked frontend and browser dependencies
+        working-directory: frontend
+        run: |
+          npm ci --no-fund --no-audit
+          mkdir -p "$RUNNER_TEMP/browser-test"
+          cp tests/browser-tooling/package*.json "$RUNNER_TEMP/browser-test/"
+          npm ci --prefix "$RUNNER_TEMP/browser-test" --no-fund --no-audit
+          "$RUNNER_TEMP/browser-test/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Exercise actual React SDK against local emulator with MFA
+        working-directory: frontend
+        shell: bash
+        run: |
+          # Temporary harness only; never included in the published application.
+          cat > emulator-test.html <<'HTML'
+          <!doctype html><html lang="en"><title>SDK qualification</title><div id="root"></div><script type="module" src="/emulator-test.jsx"></script></html>
+          HTML
+          cat > emulator-test.jsx <<'JSX'
+          import React from 'react';
+          import {createRoot} from 'react-dom/client';
+          import {AuthKitProvider,useAuth} from '@workos-inc/authkit-react';
+          const origin = location.origin;
+          const clientId = 'client_TESTONLY123';
+          function App() {
+            const {user,isLoading,signIn,signOut} = useAuth();
+            if (isLoading) return <p>Loading</p>;
+            if (!user) return <button onClick={()=>signIn()}>Sign in</button>;
+            return <><p>{user.email}</p><button onClick={()=>signOut({returnTo:origin+'/emulator-test.html'})}>Sign out</button></>;
+          }
+          createRoot(document.getElementById('root')).render(<AuthKitProvider clientId={clientId} apiHostname={location.hostname} port={Number(location.port)} https={false} devMode={true} redirectUri={origin+'/emulator-test.html'}><App/></AuthKitProvider>);
+          JSX
+          cat > emulator-test.mjs <<'JS'
+          import assert from 'node:assert/strict';
+          import {join} from 'node:path';
+          import {pathToFileURL} from 'node:url';
+          import {createServer} from 'vite';
+          const temp = process.env.RUNNER_TEMP;
+          const load = path => import(pathToFileURL(join(temp,path)).href);
+          const {createEmulator} = await load('workos-qualification/node_modules/@workos/emulate/dist/index.js');
+          const {getWorkOSStore} = await load('workos-qualification/node_modules/@workos/emulate/dist/workos/index.js');
+          const {chromium} = await load('browser-test/node_modules/playwright/index.mjs');
+          const email = 'qualification@example.invalid';
+          const password = 'synthetic-only-password';
+          const clientId = 'client_TESTONLY123';
+          const emulator = await createEmulator({port:0,interactiveAuth:{password:true},seed:{users:[{email,password,email_verified:true,totp:true}]}});
+          const ws = getWorkOSStore(emulator.store);
+          let server, browser;
+          try {
+            // Same-origin proxy for SDK transport: this does not qualify hosted CORS or cookies.
+            server = await createServer({configFile:false,server:{host:'127.0.0.1',port:0,proxy:{'/user_management':{target:'http://127.0.0.1:'+emulator.port,changeOrigin:true}}}});
+            await server.listen();
+            const base = 'http://127.0.0.1:'+server.httpServer.address().port;
+            const app = base+'/emulator-test.html';
+            browser = await chromium.launch();
+            const page = await browser.newPage();
+            page.setDefaultTimeout(15000);
+            const blocked = [];
+            await page.route('**/*',route=>{
+              const url = new URL(route.request().url());
+              if (url.origin===base || url.port===String(emulator.port) && ['localhost','127.0.0.1'].includes(url.hostname)) return route.continue();
+              blocked.push(url.hostname);
+              return route.abort();
+            });
+            const before = new Set(ws.authChallenges.all().map(c=>c.id));
+            await page.goto(app);
+            await page.getByRole('button',{name:'Sign in',exact:true}).click();
+            await page.locator('input[name="email"]').fill(email);
+            await page.locator('button[type="submit"]').click();
+            await page.locator('input[name="password"]').fill('wrong-synthetic-password');
+            const badPassword = page.waitForResponse(r=>r.request().method()==='POST' && r.status()===401);
+            await page.locator('button[type="submit"]').click();
+            await badPassword;
+            assert.equal(ws.sessions.count(),0);
+            await page.locator('input[name="password"]').fill(password);
+            await page.locator('button[type="submit"]').click();
+            await page.locator('input[name="code"]').waitFor();
+            assert.equal(ws.sessions.count(),0);
+            const challenges = ws.authChallenges.all().filter(c=>!before.has(c.id));
+            assert.equal(challenges.length,1,'expected one new local MFA challenge');
+            const code = challenges[0].code;
+            assert.match(code,/^[0-9]{6}$/);
+            await page.locator('input[name="code"]').fill(code==='000000'?'111111':'000000');
+            const badCode = page.waitForResponse(r=>r.request().method()==='POST' && r.status()===401);
+            await page.locator('button[type="submit"]').click();
+            await badCode;
+            assert.equal(ws.sessions.count(),0);
+            await page.locator('input[name="code"]').fill(code);
+            await page.locator('button[type="submit"]').click();
+            await page.getByText(email,{exact:true}).waitFor();
+            assert.equal(ws.sessions.count(),1);
+            assert.equal(await page.evaluate(()=>location.search),'');
+            console.log('PASS: React SDK authorization, wrong password, wrong MFA, valid local MFA and identity');
+            await page.reload();
+            await page.getByText(email,{exact:true}).waitFor();
+            console.log('PASS: SDK reload using local dev-mode refresh token');
+            const refresh = await page.evaluate(id=>Object.entries(localStorage).find(([key])=>key.includes('refresh')&&key.endsWith(id))?.[1],clientId);
+            assert.ok(refresh,'expected local synthetic refresh token');
+            await page.getByRole('button',{name:'Sign out',exact:true}).click();
+            await page.waitForURL(app);
+            await page.getByRole('button',{name:'Sign in',exact:true}).waitFor();
+            await page.reload();
+            await page.getByRole('button',{name:'Sign in',exact:true}).waitFor();
+            const denied = await fetch(new URL('/user_management/authenticate',emulator.url),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({client_id:clientId,grant_type:'refresh_token',refresh_token:refresh})});
+            assert.ok(!denied.ok,'revoked refresh token must fail');
+            assert.equal(blocked.length,0,'unexpected outbound browser requests');
+            console.log('PASS: logout, anonymous reload and emulator rejection of revoked refresh');
+          } finally {
+            await browser?.close();
+            await server?.close();
+            await emulator.close();
+          }
+          JS
+          trap 'rm -f emulator-test.html emulator-test.jsx emulator-test.mjs' EXIT
+          node emulator-test.mjs
