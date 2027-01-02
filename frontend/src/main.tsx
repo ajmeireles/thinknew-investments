@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 import { checkApi } from "./features/api/status";
 import { Catalogue, instruments } from "./pages/Catalogue";
 import { Overview } from "./pages/Overview";
 import { Account, AccountProvider, returningFromAuth, useAccount } from "./features/auth/Account";
+import { InstitutionalHome } from "./pages/InstitutionalHome";
+import { LoginPage } from "./pages/LoginPage";
 
 type Page = "overview" | "catalogue" | "holdings" | "account";
 type Palette = "default" | "soft" | "bw" | "nano" | "radiant" | "house" | "chiptune";
@@ -13,7 +15,7 @@ const paletteNames: Record<Palette, string> = {
   default: "Default", soft: "Soft", bw: "B&W", nano: "Nano", radiant: "Radiant", house: "House", chiptune: "Chiptune"
 };
 
-function App() {
+function InvestmentsApp() {
   const account = useAccount();
   const [page, setPage] = useState<Page>(returningFromAuth ? "account" : "overview");
   const [selected, setSelected] = useState<string[]>(() => {
@@ -42,7 +44,7 @@ function App() {
 
   return <div className={`shell theme-${theme} palette-${palette} density-${density}`}>
     <aside className={`side ${navCollapsed ? "collapsed" : ""}`}>
-      <div className="logo"><div className="logo-mark">TN</div><span>ThinkNew</span></div>
+      <div className="logo"><img className="logo-mark" src={`${import.meta.env.BASE_URL}tni_insignia.svg`} alt="" /><span>ThinkNew Financial</span></div>
       <div className="nav-title">Portfolio</div>
       <nav className="nav">
         <a className={page === "overview" ? "active" : ""} aria-label="Overview" href="#overview" onClick={e => { e.preventDefault(); navigate("overview"); }} aria-current={page === "overview" ? "page" : undefined}><span className="icon">⌂</span><span>Overview</span></a>
@@ -57,7 +59,7 @@ function App() {
     </aside>
     <main className="main">
       <header className="top">
-        <div className="top-left"><button className="icon-button menu-button" aria-label={navCollapsed ? "Open menu" : "Close menu"} onClick={() => setNavCollapsed(value => !value)}>{navCollapsed ? "☰" : "☰"}</button><div className="brand-title">ThinkNew Investments</div><div className="crumb">{page === "overview" ? "Portfolio / Overview" : page === "holdings" ? "Portfolio / Demo portfolio" : page === "account" ? "Workspace / Account" : "Research / Instruments"}</div></div>
+        <div className="top-left"><button className="icon-button menu-button" aria-label={navCollapsed ? "Open menu" : "Close menu"} onClick={() => setNavCollapsed(value => !value)}>{navCollapsed ? "☰" : "☰"}</button><div className="brand-title">ThinkNew Financial</div><div className="crumb">{page === "overview" ? "Portfolio / Overview" : page === "holdings" ? "Portfolio / Demo portfolio" : page === "account" ? "Workspace / Account" : "Research / Instruments"}</div></div>
         <div className="top-right">
           <button className="top-control" aria-label="Language" disabled title="Translations not implemented">English</button>
           <div className="menu-anchor"><button className="icon-button" aria-label="Change theme" aria-haspopup="menu" aria-expanded={menu === "palette"} onClick={() => setMenu(menu === "palette" ? null : "palette")}>◉</button>{menu === "palette" && <div className="top-menu palette-menu" role="menu">{(Object.keys(paletteNames) as Palette[]).map(item => <button role="menuitem" key={item} className={item === palette ? "selected" : ""} onClick={() => { setPalette(item); setMenu(null); }}>{paletteNames[item]}</button>)}</div>}</div>
@@ -73,5 +75,30 @@ function App() {
     </main>
   </div>;
 }
+
+type Route = "institutional" | "login" | "app";
+
+function routeFromHash(): Route {
+  if (window.location.hash === "#/login") return "login";
+  if (window.location.hash === "#/app") return "app";
+  return "institutional";
+}
+
+function App() {
+  const account = useAccount();
+  const [route, setRoute] = useState<Route>(() => returningFromAuth ? "app" : routeFromHash());
+
+  useEffect(() => {
+    const onHashChange = () => setRoute(routeFromHash());
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  if (route === "institutional") return <InstitutionalHome />;
+  if (route === "login") return <LoginPage />;
+  if (account.status !== "authenticated" && account.status !== "unconfigured") return <LoginPage />;
+  return <InvestmentsApp />;
+}
+
 createRoot(document.getElementById("root")!).render(<AccountProvider><App /></AccountProvider>);
 

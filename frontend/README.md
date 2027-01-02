@@ -9,7 +9,10 @@ The application-wide session provider uses the official AuthKit React SDK for ho
 To qualify a real staging environment (separate operational approval):
 
 1. Create/select a free WorkOS staging application, enable hosted AuthKit, email verification, Google OAuth and the approved email method. Enable Microsoft/Apple only after qualifying their provider requirements and costs. Set MFA to **Required**, not Optional; do not enable enterprise SSO, impersonation or delegated authentication for this qualification. See [Social Login](https://workos.com/docs/authkit/social-login) and [MFA](https://workos.com/docs/authkit/mfa).
-2. Register the exact app URL as redirect and logout return URL and the exact origin in allowed CORS origins. Local Vite defaults to `http://localhost:5173/thinknew-investments/`; use the actual origin and path. Set only the public `VITE_WORKOS_CLIENT_ID=client_...` for a separately authorized staging build. Never pass an API key or secret as a Vite variable.
+2. Register the exact app URL as the sign-in redirect URL, the institutional URL specified below as the logout return URL, and the exact app origin in allowed CORS origins. Local Vite defaults to `http://localhost:5173/thinknew-investments/`; use the actual origin and path. Set only the public `VITE_WORKOS_CLIENT_ID=client_...` for a separately authorized staging build. Never pass an API key or secret as a Vite variable.
+
+For DEV, use the public institutional root `https://ajmeireles.github.io/thinknew-investments/` as the allowed logout return URL. The former private Sites preview is a design reference only. Real provider-side invalidation remains unqualified. Hosted WorkOS manages credentials, provider selection and password recovery; the branded entry page does not collect passwords.
+
 3. The application explicitly disables SDK dev mode (no refresh token in localStorage). Session restoration requires compatible cookie configuration; GitHub Pages and the default WorkOS API are cross-site and cannot be assumed to provide persistent sessions. Qualify an appropriate first-party auth domain or a server-side session/BFF before relying on reload or refresh. No custom domain or paid resource is provisioned here.
 4. Test real registration/login, email verification, required TOTP enrollment and challenge including Google, logout, refresh/expiry, recovery, cancellation and rejected credentials in staging. Provider configuration, real MFA and cookie behavior are NOT TESTED by mocked browser tests. Do not expose private data.
 5. The session boundary validates signatures, issuer, expiration and application client ID and denies unbound identities. Before private data access, qualify operational provisioning and membership enforcement with RLS, and require session-bound MFA assurance appropriate to the provider. WorkOS tokens lack intrinsic MFA-completion claims; never infer MFA from email, token existence, enrolled factors or timestamps. See [Sessions](https://workos.com/docs/authkit/sessions) and [MFA verification](https://workos.com/docs/authkit/mfa). Do not use the frontend identity as authorization.
@@ -25,3 +28,18 @@ The Refresh control checks the FastAPI capability contract, not portfolio data. 
 
 CI exports the authoritative FastAPI schema. Automatic TypeScript generation is deferred pending security and reproducibility qualification in thinknew-infrastructure issue #7. The small public capability response is checked at runtime; no generator dependency is required for local builds.
 
+
+
+## Unified institutional journey
+
+The DEV frontend is one React application. The institutional homepage is the root route, the branded sign-in page is `#/login`, and the protected investments workspace is `#/app`. The previous Sites preview was imported as React components and SVG assets; it is no longer a separate application boundary.
+
+The intended journey is:
+
+``
+Institutional homepage → Login → Investments workspace → Sign out → Institutional homepage
+```
+
+GitHub Pages uses hash routes during DEV because it is static hosting. A future owned custom domain may replace these with clean server-backed routes. The current DEV build remains synthetic and does not qualify real WorkOS provider invalidation, MFA, cookies or private portfolio access.
+
+The default logout destination is now the public GitHub Pages institutional root (`https://ajmeireles.github.io/thinknew-investments/`). The only approved logout destination is this exact root. Other `VITE_INSTITUTIONAL_SITE_URL` values fall back to it. A future domain requires an explicit allowlist change and separate WorkOS redirect qualification.
