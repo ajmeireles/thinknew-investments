@@ -32,7 +32,7 @@ def json_request(url, bearer, body=None, *, statuses=(200,), max_bytes=MAX_RESPO
         raise ValueError("response too large")
     result = json.loads(raw)
     if not isinstance(result, dict):
-        raise ValueError("unexpected response")
+        raise TypeError("unexpected response")
     return result
 
 
