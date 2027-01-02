@@ -9,7 +9,7 @@ Repository content is in English. Use synthetic fixtures only. Never commit real
 3. Use one short branch from main, one bounded change and one PR; do not chain drafts or unrelated increments. Recheck the target before each write.
 4. Run relevant lint and tests; review precision, provenance, privacy, tenant isolation, migration integrity and reconciliation. The PostgreSQL CI job runs the full pytest suite against a disposable database and fails on skips, regardless of filename. Preserve shared destructive-operation safeguards and existing tests.
 5. Link actual CI evidence to the exact revision; label results PASS, FAIL, BLOCKED or NOT TESTED, with limitations. Do not claim a pending run passed. Financial-data validation includes source traceability, exact arithmetic, FX/currency evidence, correction history and tenant boundaries; technical tests do not certify tax.
-6. Merge only with green CI and explicit PO authorization; delete the short-lived branch after integration. No routine independent audit; arrange focused review at critical changes and before authorized Neon operations, use of tax calculations or production. Keep open issues for backlog.
+6. Merge only with green CI and explicit PO authorization; delete the short-lived branch after integration. No routine independent audit; arrange focused review at critical changes and before authorized Neon operations, use of tax calculations or production. During the specifically authorized restructuring, follow the temporary audit sequencing decision in AGENTS.md; retain technical review and all operational qualification gates. Keep open issues for backlog.
 
 ## Durable knowledge and operations
 
