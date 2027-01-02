@@ -160,6 +160,39 @@ jobs:
               import base64
               part = token.split(".")[1]
               claims = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+              header_part = token.split(".")[0]
+              header = json.loads(base64.urlsafe_b64decode(header_part + "=" * (-len(header_part) % 4)))
+              jwks_request = urllib.request.Request(
+                  "https://token.actions.githubusercontent.com/.well-known/jwks",
+                  headers={"User-Agent": "thinknew-oidc-probe/1.0"},
+              )
+              with opener.open(jwks_request, timeout=15) as jwks_response:
+                  jwks = json.loads(jwks_response.read(32768))
+              matches = [
+                  key for key in jwks.get("keys", [])
+                  if key.get("kid") == header.get("kid")
+                  and key.get("kty") == "RSA"
+                  and key.get("use") == "sig"
+                  and (not key.get("alg") or key.get("alg") == "RS256")
+              ]
+              print(f"JWT alg: {header.get('alg', '<missing>')}")
+              print(f"JWT kid present: {'yes' if isinstance(header.get('kid'), str) else 'no'}")
+              print(f"JWKS matching keys: {len(matches)}")
+              required_timing = all(
+                  isinstance(claims.get(name), int)
+                  for name in ("iat", "nbf", "exp")
+              )
+              required_run = all(
+                  isinstance(claims.get(name), str) and claims[name].isdigit()
+                  for name in ("run_id", "run_attempt")
+              )
+              lifetime = (
+                  claims["exp"] - claims["iat"]
+                  if required_timing else "invalid"
+              )
+              print(f"Timing claims valid: {'yes' if required_timing else 'no'}")
+              print(f"Run claims valid: {'yes' if required_run else 'no'}")
+              print(f"JWT lifetime seconds: {lifetime}")
               expected_claims = {"iss":"https://token.actions.githubusercontent.com", "aud":"thinknew-workos-staging-qa-inbox", "repository":"ajmeireles/thinknew-investments", "repository_id":"1519321660", "environment":"workos-staging", "ref":"refs/heads/main", "workflow_ref":"ajmeireles/thinknew-investments/.github/workflows/workos-hosted-qa.yml@refs/heads/main", "event_name":"workflow_dispatch", "runner_environment":"github-hosted"}
               for name, expected_value in expected_claims.items():
                   print(f"Claim {name}: " + ("MATCH" if claims.get(name) == expected_value else "MISMATCH"))
