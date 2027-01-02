@@ -98,3 +98,23 @@ button:disabled{cursor:not-allowed;opacity:.65}.nav a[aria-disabled=true]{cursor
 .tn-dash-grid span,.institutional-terminal-bar{color:#a7c0b5}
 .institutional-statement p{margin-top:12px}
 @media(min-width:901px) and (max-width:1180px){.shell .cards{grid-template-columns:repeat(2,minmax(0,1fr))}.shell .section{grid-template-columns:minmax(0,1fr)}}
+
+/* Native pickers remain interactive, but draw the closed control consistently in WebKit. */
+.settings-drawer select {
+  appearance: none;
+  -webkit-appearance: none;
+  color-scheme: light;
+  min-height: 44px;
+  padding-right: 32px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+  background-position: right 15px center, right 10px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+.shell.theme-dark .settings-drawer select { color-scheme: dark; }
+/* Alternative palettes define light accent surfaces; use a readable dark surface for their hover/selected states. */
+.shell.theme-dark:not(.palette-default):not(.palette-bw) { --brand-soft: #26364b; }
+
+@media (max-width: 580px) {
+  .shell .palette-menu { left: 0; right: auto; }
+}
