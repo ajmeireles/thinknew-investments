@@ -11,20 +11,48 @@ const dec = new TextDecoder();
 
 function bytes(value) {
   if (!/^[A-Za-z0-9_-]+$/.test(value)) throw new Error("invalid token");
-  return Uint8Array.from(atob(value.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  return Uint8Array.from(atob(normalized + "=".repeat((4 - normalized.length % 4) % 4)), c => c.charCodeAt(0));
 }
 function jsonPart(value) { return JSON.parse(dec.decode(bytes(value))); }
 
-export async function authorize(token, fetchKeys = fetch, now = Date.now()) {
+const JWKS_URL = ISSUER + "/.well-known/jwks";
+const MAX_SNAPSHOT_AGE = 2 * 60 * 60 * 1000;
+
+// Emergency use only: an operator-provisioned public-key snapshot from the
+// exact issuer, never supplied by a request. Expiry is enforced here.
+function snapshotKeys(snapshot, now) {
+  if (typeof snapshot !== "string" || snapshot.length > 32768) throw new Error("key verification unavailable");
+  const parsed = JSON.parse(snapshot);
+  if (parsed.source !== JWKS_URL || !Number.isSafeInteger(parsed.fetched_at_ms) ||
+      parsed.fetched_at_ms > now || now - parsed.fetched_at_ms >= MAX_SNAPSHOT_AGE ||
+      !Array.isArray(parsed.keys) || parsed.keys.length < 1 || parsed.keys.length > 16)
+    throw new Error("key verification unavailable");
+  return parsed;
+}
+
+async function issuerKeys(fetchKeys, now, snapshot) {
+  let response;
+  try {
+    response = await fetchKeys(JWKS_URL, {redirect: "error"});
+  } catch {
+    // Only transport failure permits the bounded local trust anchor. A live
+    // response (even rejection, malformed data or no matching key) wins.
+    return snapshotKeys(snapshot, now);
+  }
+  if (!response.ok) throw new Error("key verification unavailable");
+  return response.json();
+}
+
+export async function authorize(token, fetchKeys = fetch, now = Date.now(), snapshot) {
   if (typeof token !== "string" || token.length > 12000) throw new Error("invalid token");
   const parts = token.split(".");
   if (parts.length !== 3) throw new Error("invalid token");
   const header = jsonPart(parts[0]);
   const claims = jsonPart(parts[1]);
   if (header.alg !== "RS256" || typeof header.kid !== "string" || header.crit) throw new Error("invalid token");
-  const response = await fetchKeys(ISSUER + "/.well-known/jwks", {redirect: "error"});
-  if (!response.ok) throw new Error("key verification unavailable");
-  const jwks = await response.json();
+  const jwks = await issuerKeys(fetchKeys, now, snapshot);
+  if (!Array.isArray(jwks.keys)) throw new Error("invalid key set");
   const matches = jwks.keys.filter(k => k.kid === header.kid && k.kty === "RSA" && k.use === "sig" && (!k.alg || k.alg === "RS256"));
   if (matches.length !== 1) throw new Error("invalid key");
   const key = await crypto.subtle.importKey("jwk", matches[0], {name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"}, false, ["verify"]);
@@ -60,7 +88,7 @@ export function makeWorker({fetchKeys = fetch, clock = Date.now} = {}) {
       const auth = request.headers.get("authorization") || "";
       let claims;
       const now = clock();
-      try { claims = await authorize(auth.startsWith("Bearer ") ? auth.slice(7) : "", fetchKeys, now); }
+      try { claims = await authorize(auth.startsWith("Bearer ") ? auth.slice(7) : "", fetchKeys, now, env.GITHUB_OIDC_JWKS_SNAPSHOT); }
       catch { return reply(401); }
       try {
         if (request.headers.get("content-type") !== "application/json") return reply(400);
