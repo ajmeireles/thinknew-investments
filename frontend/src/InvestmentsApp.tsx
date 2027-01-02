@@ -4,7 +4,9 @@ import { Catalogue, instruments } from "./pages/Catalogue";
 import { Overview } from "./pages/Overview";
 import { Account, useAccount } from "./features/auth/Account";
 
-type Page = "overview" | "catalogue" | "holdings" | "account";
+import type { Page } from "./layout/types";
+import { Sidebar } from "./layout/Sidebar";
+import { DisplaySettings } from "./layout/DisplaySettings";
 type Palette = "default" | "soft" | "bw" | "nano" | "radiant" | "house" | "chiptune";
 
 const paletteNames: Record<Palette, string> = {
@@ -40,20 +42,7 @@ export function InvestmentsApp() {
 
   // data-auth-status is a test observability signal only. Never use it for security or authorization decisions.
   return <div className={`shell theme-${theme} palette-${palette} density-${density}`} data-auth-status={account.status}>
-    <aside className={`side ${navCollapsed ? "collapsed" : ""}`}>
-      <div className="logo"><img className="logo-mark" src={`${import.meta.env.BASE_URL}tni_insignia.svg`} alt="" /><span>ThinkNew Financial</span></div>
-      <div className="nav-title">Portfolio</div>
-      <nav className="nav">
-        <a className={page === "overview" ? "active" : ""} aria-label="Overview" href="#overview" onClick={e => { e.preventDefault(); navigate("overview"); }} aria-current={page === "overview" ? "page" : undefined}><span className="icon">⌂</span><span>Overview</span></a>
-        <a href="#holdings" aria-label="Demo portfolio" aria-current={page === "holdings" ? "page" : undefined} className={page === "holdings" ? "active" : ""} onClick={e => { e.preventDefault(); navigate("holdings"); }}><span className="icon">▦</span><span>Demo portfolio</span></a>
-        <a href="#" aria-disabled="true" tabIndex={-1} onClick={e => e.preventDefault()}><span className="icon">↔</span><span>Transactions</span></a>
-        <a href="#" aria-disabled="true" tabIndex={-1} onClick={e => e.preventDefault()}><span className="icon">◈</span><span>Dividends & interest</span></a>
-        <a href="#" aria-disabled="true" tabIndex={-1} onClick={e => e.preventDefault()}><span className="icon">◒</span><span>Performance</span></a>
-      </nav>
-      <div className="nav-title">Research</div><nav className="nav"><a aria-label="Instruments" href="#catalogue" className={page === "catalogue" ? "active" : ""} aria-current={page === "catalogue" ? "page" : undefined} onClick={e => { e.preventDefault(); navigate("catalogue"); }}><span className="icon">▤</span><span>Instruments</span></a></nav>
-      <div className="nav-title">Workspace</div><nav className="nav"><a href="#" aria-disabled="true" tabIndex={-1} onClick={e => e.preventDefault()}><span className="icon">⇧</span><span>Import</span></a><a href="#" aria-disabled="true" tabIndex={-1} onClick={e => e.preventDefault()}><span className="icon">↗</span><span>Export</span></a><a href="#" aria-disabled="true" tabIndex={-1} onClick={e => e.preventDefault()}><span className="icon">⚙</span><span>Settings</span></a></nav>
-      <div className="side-foot">Prototype · synthetic data</div>
-    </aside>
+    <Sidebar page={page} navCollapsed={navCollapsed} navigate={navigate} />
     <main className="main">
       <header className="top">
         <div className="top-left"><button className="icon-button menu-button" aria-label={navCollapsed ? "Open menu" : "Close menu"} onClick={() => setNavCollapsed(value => !value)}>{navCollapsed ? "☰" : "☰"}</button><div className="brand-title">ThinkNew Financial</div><div className="crumb">{page === "overview" ? "Portfolio / Overview" : page === "holdings" ? "Portfolio / Demo portfolio" : page === "account" ? "Workspace / Account" : "Research / Instruments"}</div></div>
@@ -68,7 +57,7 @@ export function InvestmentsApp() {
       </header>
       {apiStatus && <div className="refresh-status" role="status">{apiStatus}</div>}
       <div className="content">{page === "account" && <Account />}{page !== "account" && <>{storageError && <p role="alert">Local storage unavailable; changes may not survive reload.</p>}{page === "catalogue" ? <Catalogue selected={selected} onToggle={toggle} /> : page === "holdings" ? <section className="panel allocation"><h1>Demo portfolio</h1><p>Selected instruments only. No actual holdings, quantities or valuations.</p><p aria-live="polite">{selected.length} selected</p>{!selected.length && <p>No instruments selected.</p>}{instruments.filter(x => selected.includes(x.isin)).map(x => <div className="allocation-row" key={x.isin}><span>{x.ticker} — {x.name}</span><button className="pill" onClick={() => toggle(x.isin)}>Remove {x.ticker}</button></div>)}<button className="button" onClick={() => navigate("catalogue")}>Browse instruments</button></section> : <Overview />}</>}</div>
-      {menu === "settings" && <div className="settings-drawer" role="dialog" aria-label="Display settings"><div className="drawer-head"><h2>Display settings</h2><button className="icon-button" aria-label="Close settings" onClick={() => setMenu(null)}>×</button></div><p>Personalize this browser-only preview.</p><label>Density<select value={density} onChange={e => setDensity(e.target.value as "comfortable" | "compact")}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label><div className="drawer-actions"><button className="button" onClick={() => { setTheme("light"); setPalette("default"); setDensity("comfortable"); }}>Reset appearance</button><button className="pill" onClick={() => setMenu(null)}>Done</button></div></div>}
+      {menu === "settings" && <DisplaySettings density={density} setDensity={setDensity} close={() => setMenu(null)} reset={() => { setTheme("light"); setPalette("default"); setDensity("comfortable"); }} />}
     </main>
   </div>;
 }
