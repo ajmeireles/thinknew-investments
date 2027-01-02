@@ -5,12 +5,14 @@ import json
 import os
 import pathlib
 import tempfile
+import sys
 import unittest
 import urllib.error
 from contextlib import redirect_stdout, redirect_stderr
 from unittest.mock import patch
 
-from scripts import workos_qa_email_probe as probe
+with patch.object(sys, "path", [str(pathlib.Path(__file__).resolve().parents[1]), *sys.path]):
+    from scripts import workos_qa_email_probe as probe
 
 
 class MailProbeTests(unittest.TestCase):
