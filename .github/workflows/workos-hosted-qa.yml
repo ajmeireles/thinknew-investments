@@ -73,7 +73,6 @@ jobs:
       id-token: write
     env:
       QA_CLEANUP_AUTHORIZED: ${{ inputs.confirm_cleanup }}
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/qa-browsers
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
         with:
@@ -89,6 +88,8 @@ jobs:
           name: qa-tooling-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/qa-package
       - name: Restore tested tooling before accessing staging
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/qa-browsers
         run: |
           cd "$RUNNER_TEMP/qa-package"
           sha256sum -c SHA256SUMS
@@ -101,6 +102,8 @@ jobs:
           WORKOS_STAGING_API_KEY: ${{ secrets.WORKOS_STAGING_API_KEY }}
         run: python -m scripts.workos_qa_lifecycle prepare
       - name: Hosted registration and authentication
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/qa-browsers
         run: node ops/workos-qa/hosted-runner.mjs
       - name: Delete only the newly created run-owned QA identity
         if: always() && steps.prepare.outcome == 'success'
