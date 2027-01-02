@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/qa-inbox-connectivity.yml'
+  workflow_dispatch:
 permissions: {}
 jobs:
   public-boundary:
@@ -37,3 +38,45 @@ jobs:
           probe 401 -X POST -H 'Content-Type: application/json' --data '{}' "https://$host/v1/qa-mail"
           probe 401 -X POST -H 'Authorization: Bearer invalid.synthetic.token' -H 'Content-Type: application/json' --data '{}' "https://$host/v1/qa-mail"
           echo "NOT TESTED: authenticated OIDC, SMTP delivery, mailbox content and WorkOS"
+
+      - name: Fetch current public signing keys from GitHub issuer
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, re, time, urllib.request
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+
+          source = "https://token.actions.githubusercontent.com/.well-known/jwks"
+          opener = urllib.request.build_opener(NoRedirect())
+          req = urllib.request.Request(source, headers={"Accept": "application/json"})
+          with opener.open(req, timeout=15) as response:
+              raw = response.read(32769)
+          if len(raw) > 32768:
+              raise SystemExit("Key set exceeds limit")
+          keys = json.loads(raw)["keys"]
+          public_keys = []
+          for key in keys:
+              if (key.get("kty") == "RSA" and key.get("use") == "sig"
+                  and key.get("alg", "RS256") == "RS256"
+                  and all(isinstance(key.get(name), str) and
+                          re.fullmatch(r"[A-Za-z0-9_-]+", key[name])
+                          for name in ("kid", "n", "e"))):
+                  public_keys.append({name: key[name] for name in ("kty", "use", "kid", "n", "e")}
+                                     | {"alg": "RS256"})
+          if not 1 <= len(public_keys) <= 16 or len({k["kid"] for k in public_keys}) != len(public_keys):
+              raise SystemExit("Unexpected public key set")
+          snapshot = {"source": source, "fetched_at_ms": time.time_ns() // 1_000_000,
+                      "keys": public_keys}
+          pathlib.Path("github-oidc-jwks.json").write_text(json.dumps(snapshot, separators=(",", ":")))
+          print("PASS: public issuer key snapshot generated; no tokens or private keys")
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        with:
+          name: github-oidc-jwks-${{ github.run_id }}-${{ github.run_attempt }}
+          path: github-oidc-jwks.json
+          retention-days: 1
+          if-no-files-found: error
