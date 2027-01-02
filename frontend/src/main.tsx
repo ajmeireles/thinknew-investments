@@ -42,7 +42,8 @@ function InvestmentsApp() {
     finally { setRefreshing(false); }
   }
 
-  return <div className={`shell theme-${theme} palette-${palette} density-${density}`}>
+  // data-auth-status is a test observability signal only. Never use it for security or authorization decisions.
+  return <div className={`shell theme-${theme} palette-${palette} density-${density}`} data-auth-status={account.status}>
     <aside className={`side ${navCollapsed ? "collapsed" : ""}`}>
       <div className="logo"><img className="logo-mark" src={`${import.meta.env.BASE_URL}tni_insignia.svg`} alt="" /><span>ThinkNew Financial</span></div>
       <div className="nav-title">Portfolio</div>

@@ -7,9 +7,15 @@ import { join } from "node:path";
 const { chromium } = await import(pathToFileURL(join(process.env.RUNNER_TEMP, "browser-test/node_modules/playwright/index.mjs")).href);
 const evidence = join(process.env.RUNNER_TEMP, "frontend-acceptance");
 await mkdir(evidence, {recursive:true});
-const base = "http://127.0.0.1:4174/thinknew-investments/";
-const institutional = "https://ajmeireles.github.io/thinknew-investments/";
+const base = "http://<scrubbed-url-domain>/thinknew-investments/";
+const institutional = "https://<scrubbed-url-domain>/thinknew-investments/";
 const clientId = "client_TESTONLY123";
+const sessionUrl = new URL("/v1/session", base).href;
+// Navigation contract (#69): the page shown after a completed callback. Authentication
+// assertions below must not depend on it.
+const POST_LOGIN_HEADING = "Account access";
+const sessionScenarios = ["sign-up", "sign-in", "unbound", "invalid-token", "unavailable"];
+const expectedSessionStatus = scenario => scenario === "unbound" ? 403 : scenario === "invalid-token" ? 401 : scenario === "unavailable" ? 503 : 200;
 const browser = await chromium.launch({executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined});
 const tokens = JSON.parse(await readFile(join(process.env.RUNNER_TEMP, "synthetic-session-tokens.json"), "utf8"));
 try {
@@ -23,14 +29,14 @@ try {
     let refreshAccepted = 0, refreshRejected = 0, fixtureSessionActive = false;
     const sessionMarker = {name:'workos-has-session',value:clientId,url:base};
     page.on("request", request => {
-      if (request.url() === new URL("/v1/session", base).href) sessionRequests++;
+      if (request.url() === sessionUrl) sessionRequests++;
     });
     if (scenario === "unavailable") {
       await page.route("**/v1/session", route => route.fulfill({status:503,headers:{"cache-control":"no-store"},json:{}}));
     }
     await page.route(institutional, route => route.fulfill({contentType:"text/html",body:"<h1>Institutional homepage fixture</h1>"}));
     // Every WorkOS request is intercepted: no live user, credentials or provider call.
-    await page.route("https://api.workos.com/**", async route => {
+    await page.route("https://<scrubbed-url-domain>/**", async route => {
       const url = new URL(route.request().url());
       if (url.pathname === "/user_management/authorize") {
         authorize++;
@@ -82,6 +88,10 @@ try {
         assert.fail("Unexpected WorkOS request: "+url.pathname);
       }
     });
+    // Session layer: observe the first automatic /v1/session response directly, independent of the rendered page.
+    const firstSession = sessionScenarios.includes(scenario)
+      ? page.waitForResponse(r => r.url() === sessionUrl, {timeout:60000})
+      : null;
     if (scenario==="unsolicited") {
       await page.goto(base+"?code=unsolicited-code");
     } else if (scenario !== "sign-up") {
@@ -108,31 +118,39 @@ try {
       if (scenario==="sign-up") await page.screenshot({path:join(evidence,"08-auth-entry.png"),fullPage:true});
       await page.getByRole("button",{name:scenario==="sign-up"?"Criar uma conta":"Iniciar sessão",exact:true}).click();
     }
-    if (["sign-up", "sign-in", "unbound", "invalid-token", "unavailable"].includes(scenario)) {
-      await page.getByText("Signed in as demo@example.invalid",{exact:true}).waitFor();
+    if (sessionScenarios.includes(scenario)) {
+      // Authentication layer: proven by the AuthKit status signal and header identity, not by page text.
+      await page.locator('.shell[data-auth-status="authenticated"]').waitFor();
+      assert.equal(await page.locator(".profile-identity").textContent(), "demo@example.invalid");
       assert.equal(authorize,1);
       assert.equal(exchange,1);
       assert.equal(await page.evaluate(()=>location.search),"");
       assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith("workos:"))),[]);
       assert.equal(await page.evaluate(()=>sessionStorage.getItem("workos:code-verifier")),null);
+      // Session layer: exactly one automatic verification, with the expected API outcome.
+      const first = await firstSession;
+      assert.equal(first.status(), expectedSessionStatus(scenario));
+      assert.equal(sessionRequests, 1);
+      // Navigation layer: post-login landing asserted separately.
+      await page.getByRole("heading",{name:POST_LOGIN_HEADING,exact:true}).waitFor();
       const expected = scenario === "unbound" ? "No authorized tenant for this session."
         : scenario === "invalid-token" ? "API rejected the session."
         : scenario === "unavailable" ? "Session verification unavailable."
         : "API verified identity and synthetic tenant for this check.";
-      await page.getByText(expected, {exact:true}).waitFor();
-      assert.equal(sessionRequests, 1);
       await page.getByRole("link", {name:"Instruments",exact:true}).click();
       await page.getByRole("heading", {name:"Instrument catalogue"}).waitFor();
       assert.equal(await page.locator(".profile-identity").textContent(), "demo@example.invalid");
       if (scenario === "sign-up") await page.screenshot({path:join(evidence,"10-account-header.png"),fullPage:true});
+      // Session presentation: verified after explicit navigation to Account.
       await page.getByRole("button", {name:"Account",exact:true}).click();
       await page.getByRole("menuitem", {name:"Account access"}).click();
+      await page.getByText("Signed in as demo@example.invalid",{exact:true}).waitFor();
       await page.getByText(expected, {exact:true}).waitFor();
       assert.equal(sessionRequests, 1);
-      const response = page.waitForResponse(r => r.url() === new URL("/v1/session", base).href);
+      const response = page.waitForResponse(r => r.url() === sessionUrl);
       await page.getByRole("button", {name:"Retry API session check"}).click();
       const result = await response;
-      assert.equal(result.status(), scenario === "unbound" ? 403 : scenario === "invalid-token" ? 401 : scenario === "unavailable" ? 503 : 200);
+      assert.equal(result.status(), expectedSessionStatus(scenario));
       assert.equal(result.headers()["cache-control"], "no-store");
       await page.getByText(expected, {exact:true}).waitFor();
       assert.equal(sessionRequests, 2);
@@ -201,7 +219,7 @@ try {
     assert.deepEqual(errors,[]);
     await page.close();
   }
-  await writeFile(join(evidence,"auth-acceptance.md"), `# Account acceptance\n\nRevision: ${process.env.GITHUB_SHA ?? "local"}\n\nPASS: direct institutional CTA authorization without intermediate login route, SDK registration and login authorization URLs, S256 PKCE exchange, synthetic identity display, callback cleanup, synthetic institutional logout navigation and anonymous direct-route denial, rejection, cancellation, unsolicited callback, no WorkOS tokens stored in localStorage; actual local FastAPI signature verification and synthetic tenant authorization, automatic session verification, navigation without duplicate requests, retry, header identity and logout clearing, unverified identity rejection, unknown tenant denial, API unavailability and invalid signature denial. PASS: sign-in session restoration after reload using the SDK cookie-marker contract, followed by logout and rejection of a stale marker against a simulated revoked provider session. All WorkOS requests intercepted; no real authentication, MFA, provider cookie behavior, provider-side revocation or provider configuration qualified.\n`);
+  await writeFile(join(evidence,"auth-acceptance.md"), `# Account acceptance\n\nRevision: ${process.env.GITHUB_SHA ?? "local"}\n\nPost-login landing heading: ${POST_LOGIN_HEADING}\n\nPASS (authentication layer, page-independent): direct institutional CTA authorization without intermediate login route, SDK registration and login authorization URLs, S256 PKCE exchange, AuthKit status signal and header identity, callback cleanup, no WorkOS tokens stored in localStorage, rejection, cancellation, unsolicited callback, unverified identity rejection. PASS (session layer, page-independent): exactly one automatic /v1/session verification with the expected status (200/401/403/503). PASS (navigation layer): post-login landing heading asserted separately. PASS (session presentation): Account page shows identity and verification result after explicit navigation; retry without duplicate requests; logout clearing and anonymous direct-route denial; sign-in session restoration after reload using the SDK cookie-marker contract, followed by rejection of a stale marker against a simulated revoked provider session. All WorkOS requests intercepted; no real authentication, MFA, provider cookie behavior, provider-side revocation or provider configuration qualified.\n`);
   console.log("Auth browser acceptance PASS (intercepted WorkOS endpoints only)");
 } finally {
   await browser.close();
