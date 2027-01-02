@@ -25,7 +25,7 @@ try {
         background = getComputedStyle(surface).backgroundColor;
       }
       function luminance(value) {
-        const match = value.match(/^rgb\\((\\d+),\\s*(\\d+),\\s*(\\d+)\\)$/);
+        const match = value.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
         if (!match) throw new Error("Expected opaque RGB: " + value);
         const channels = match.slice(1).map(x => Number(x) / 255).map(x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4);
         return .2126 * channels[0] + .7152 * channels[1] + .0722 * channels[2];
