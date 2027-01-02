@@ -117,7 +117,7 @@ def verification_code(raw, received_at, requested_at, now):
         # partial regex match as an RFC 8601 parser.
         if any(c in str(results[0]) for c in '()"\\'):
             raise ValueError
-        dmarc = [p.strip().lower() for p in parts[1:] if re.match(r"\s*dmarc\s*=", p, re.I)]
+        dmarc = [p.strip().lower() for p in parts[1:] if re.match(r"\s*dmarc\s*=", p, re.IGNORECASE)]
         if len(dmarc) != 1 or not re.fullmatch(r"dmarc=pass\s+header\.from=workos\.dev", dmarc[0]):
             raise ValueError
         codes = set()
