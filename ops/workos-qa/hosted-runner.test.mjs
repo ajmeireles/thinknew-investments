@@ -18,7 +18,8 @@ const password=()=>form("password",input("Password","password","password"));
 const challenge=()=>'<h1>Verify your authenticator</h1>'+codeForm("challenge");
 
 test("same hosted journey, intercepted provider and application, no outbound network",async()=>{
-  const browser=await chromium.launch();
+  // A dead loopback proxy is a second barrier against unintended outbound requests.
+  const browser=await chromium.launch({proxy:{server:"http://127.0.0.1:9"}});
   try{
     const context=await browser.newContext({serviceWorkers:"block"});
     const page=await context.newPage();page.setDefaultTimeout(5000);
@@ -26,7 +27,8 @@ test("same hosted journey, intercepted provider and application, no outbound net
     await context.route("**/*",async route=>{
       const req=route.request(),u=new URL(req.url()),data=new URLSearchParams(req.postData()||"");
       const html=(body,status=200)=>route.fulfill({status,contentType:"text/html",body:`<!doctype html><html><body>${body}</body></html>`});
-      const redirect=url=>route.fulfill({status:303,headers:{location:url}});
+      // Script navigation ensures the destination is separately intercepted by Playwright.
+      const redirect=url=>html(`<script>location.replace(${JSON.stringify(url)})</script>`);
       if(u.origin===new URL(APP).origin && u.pathname===new URL(APP).pathname){
         const body=session?`<div class="shell"><div class="profile-identity"><span>${QA}</span></div><button onclick="document.querySelector('[role=menuitem]').hidden=false">Account</button><a role="menuitem" hidden href="${AUTH}/logout">Sign out</a></div>`:
           `<main></main><script>function render(){document.querySelector('main').innerHTML=location.hash==='#/app'?'<h1>Bem-vindo de volta</h1>':'<h1>O seu património, finalmente com memória.</h1><a href="${AUTH}/sign-in">Entrar</a>'}render();addEventListener('hashchange',render);</script>`;

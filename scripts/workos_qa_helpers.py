@@ -113,7 +113,7 @@ def validate_authentication_results(value):
     parts = "".join(clean).split(";")
     if parts[0].strip().lower() != "mx.cloudflare.net":
         raise ValueError
-    dmarc = [p.strip().lower() for p in parts[1:] if re.match(r"\s*dmarc\s*=", p, re.I)]
+    dmarc = [p.strip().lower() for p in parts[1:] if re.match(r"\s*dmarc\s*=", p, re.IGNORECASE)]
     if len(dmarc) != 1:
         raise ValueError
     tokens = dmarc[0].split()
