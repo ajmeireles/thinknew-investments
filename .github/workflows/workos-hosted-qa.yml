@@ -1,0 +1,78 @@
+name: WorkOS hosted QA
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/workos-hosted-qa.yml'
+      - 'ops/workos-qa/**'
+      - 'scripts/workos_qa_*.py'
+      - 'tests/test_workos_qa_*.py'
+      - 'frontend/tests/browser-tooling/**'
+  workflow_dispatch:
+    inputs:
+      confirm_cleanup:
+        description: 'Authorize deletion only of the new run-owned QA identity'
+        type: boolean
+        default: false
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: python -m unittest discover -s tests -p 'test_workos_qa_*.py'
+      - run: node --test ops/workos-qa/inbox-worker.test.mjs
+      - run: node --check ops/workos-qa/hosted-runner.mjs
+
+  hosted-qa:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_cleanup && vars.WORKOS_HOSTED_QA_ENABLED == 'true'
+    needs: synthetic-qa
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: workos-staging
+    concurrency:
+      group: workos-staging-qa
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      QA_CLEANUP_AUTHORIZED: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm audit --prefix frontend/tests/browser-tooling --audit-level=high
+      - run: npm ci --prefix frontend/tests/browser-tooling
+      - run: frontend/tests/browser-tooling/node_modules/.bin/playwright install --with-deps chromium
+      - name: Confirm dedicated QA address is unused
+        id: prepare
+        env:
+          WORKOS_STAGING_API_KEY: ${{ secrets.WORKOS_STAGING_API_KEY }}
+        run: python -m scripts.workos_qa_lifecycle prepare
+      - name: Hosted registration and authentication
+        run: node ops/workos-qa/hosted-runner.mjs
+      - name: Delete only the newly created run-owned QA identity
+        if: always() && steps.prepare.outcome == 'success'
+        env:
+          WORKOS_STAGING_API_KEY: ${{ secrets.WORKOS_STAGING_API_KEY }}
+        run: python -m scripts.workos_qa_lifecycle cleanup
