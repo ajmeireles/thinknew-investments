@@ -4,7 +4,7 @@ import json
 import os
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -83,7 +83,7 @@ def publish(r2, schema, digest, commit):
         if any(manifest.get(key) != value for key, value in facts.items()):
             raise RuntimeError("Existing history manifest differs")
     else:
-        manifest = dict(facts, generated_at_utc=datetime.now(timezone.utc).isoformat())
+        manifest = dict(facts, generated_at_utc=datetime.now(UTC).isoformat())
         archived_manifest = (json.dumps(manifest, indent=2) + "\n").encode()
     if archived_schema is None:
         r2.put(schema_key, schema)
@@ -109,6 +109,6 @@ if __name__ == "__main__":
                 Path(sys.argv[1]).read_bytes(), Path(sys.argv[2]).read_text(),
                 os.environ["SOURCE_COMMIT"])
         print("Private contract and revision history verified")
-    except Exception as error:
+    except (KeyError, ValueError, OSError, RuntimeError) as error:
         print(f"Private publication failed: {type(error).__name__}", file=sys.stderr)
         sys.exit(1)
