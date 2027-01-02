@@ -1,6 +1,11 @@
 import datetime
+import sys
 import unittest
-from scripts.workos_qa_lifecycle import cleanup_id, QA_EMAIL
+from pathlib import Path
+from unittest.mock import patch
+
+with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1]), *sys.path]):
+    from scripts.workos_qa_lifecycle import cleanup_id, QA_EMAIL
 
 
 class LifecycleTest(unittest.TestCase):
