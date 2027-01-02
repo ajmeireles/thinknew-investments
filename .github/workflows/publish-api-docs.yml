@@ -2,11 +2,13 @@ name: Publish protected API documentation
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
     paths:
-      - "docs/api/openapi.json"
+      - "docs/api/openapi.sha256"
       - "scripts/export_openapi.py"
+      - "scripts/verify_api_digest.py"
+      - "scripts/publish_api_docs.py"
+      - ".github/workflows/publish-api-docs.yml"
       - "src/**"
       - "pyproject.toml"
   workflow_dispatch:
@@ -16,79 +18,30 @@ permissions:
 
 concurrency:
   group: api-docs-r2-publish
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: docs-publish
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
         with:
-          python-version: "3.11"
-
-      - name: Install package
-        run: python -m pip install .
-
-      - name: Generate and validate OpenAPI
-        shell: bash
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install .
+      - name: Generate and verify contract without public artifacts
         run: |
-          set -euo pipefail
-          rm -rf /tmp/api-reference
-          python scripts/export_openapi.py /tmp/api-reference
-          cmp --silent /tmp/api-reference/openapi.json docs/api/openapi.json
-
-      - name: Create integrity manifest
-        shell: bash
+          python scripts/export_openapi.py "$RUNNER_TEMP/api-reference"
+          python scripts/verify_api_digest.py docs/api/openapi.sha256 "$RUNNER_TEMP/api-reference/openapi.json"
+      - name: Publish revision to private R2 and verify readback
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           SOURCE_COMMIT: ${{ github.sha }}
         run: |
-          set -euo pipefail
-          sha256sum docs/api/openapi.json | awk '{print $1}' > /tmp/openapi.sha256
-          python - <<'PY'
-          import json
-          import os
-          from datetime import datetime, timezone
-          from pathlib import Path
-
-          manifest = {
-              "schema_version": 1,
-              "project": "thinknew-investments",
-              "document": "openapi.json",
-              "source_repository": "ajmeireles/thinknew-investments",
-              "source_ref": "main",
-              "source_commit": os.environ["SOURCE_COMMIT"],
-              "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-              "sha256": Path("/tmp/openapi.sha256").read_text().strip(),
-              "content_type": "application/json",
-              "storage": "cloudflare-r2",
-              "visibility": "private",
-          }
-          Path("/tmp/manifest.json").write_text(
-              json.dumps(manifest, indent=2) + "\n",
-              encoding="utf-8",
-          )
-          PY
-
-      - name: Upload OpenAPI snapshot and manifest to private R2
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          command: >-
-            r2 object put thinknew-api-docs/investments/openapi.json
-            --file /tmp/api-reference/openapi.json
-            --content-type application/json
-      - name: Upload integrity manifest to private R2
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          command: >-
-            r2 object put thinknew-api-docs/investments/manifest.json
-            --file /tmp/manifest.json
-            --content-type application/json
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$SOURCE_COMMIT"
+          python scripts/publish_api_docs.py "$RUNNER_TEMP/api-reference/openapi.json" docs/api/openapi.sha256

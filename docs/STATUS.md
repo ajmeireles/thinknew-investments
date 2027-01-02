@@ -23,6 +23,6 @@ This is a short entry point, not a second work log. GitHub is authoritative.
 
 ## Evidence and history
 
-Required checks are not relaxed. Ruff additional diagnostics are already named advisory in CI; mandatory lint, compilation, tests, PostgreSQL zero skips, acceptance metadata and OpenAPI checks remain. Seven-day Actions artifacts are transient; canonical API snapshots/history are versioned in Git. Link durable qualification decisions to exact revisions in PRs or issues, preserving relevant hashes and limitations rather than copying all logs.
+Required checks are not relaxed. Ruff additional diagnostics are already named advisory in CI; mandatory lint, compilation, tests, PostgreSQL zero skips, acceptance metadata and OpenAPI checks remain. Seven-day non-documentation Actions artifacts are transient; new API contract digests are versioned in Git; generated contract history is stored privately in R2. Link durable qualification decisions to exact revisions in PRs or issues, preserving relevant hashes and limitations rather than copying all logs.
 
 Historical status, catalogue source links, baseline reservations, evidence and previous instructions: [pre-restructuring status at the exact PR #71 integration revision](https://github.com/ajmeireles/thinknew-investments/blob/314416e9c862f91232486ac097648fcf1fa988de/docs/STATUS.md). These are historical records, not current next actions. [PR #17 consolidation archive](https://github.com/ajmeireles/thinknew-investments/tree/archive/pre-consolidation-20261231) remains available.

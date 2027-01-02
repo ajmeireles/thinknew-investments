@@ -52,33 +52,29 @@ jobs:
       - name: Generate API reference
         run: |
           python scripts/export_openapi.py "$RUNNER_TEMP/api-reference"
-          diff -u docs/api/openapi.json "$RUNNER_TEMP/api-reference/openapi.json"
+          python scripts/verify_api_digest.py docs/api/openapi.sha256 "$RUNNER_TEMP/api-reference/openapi.json"
       - name: Review existing API contract changes
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          if git cat-file -e "$BASE_SHA:docs/api/openapi.json" 2>/dev/null; then
+          set -euo pipefail
+          if git cat-file -e "$BASE_SHA:docs/api/openapi.sha256" 2>/dev/null; then
+            git show "$BASE_SHA:docs/api/openapi.sha256" > "$RUNNER_TEMP/base.sha256"
+            git worktree add --detach "$RUNNER_TEMP/api-base" "$BASE_SHA"
+            python -m venv "$RUNNER_TEMP/api-base-venv"
+            "$RUNNER_TEMP/api-base-venv/bin/python" -m pip install "$RUNNER_TEMP/api-base"
+            "$RUNNER_TEMP/api-base-venv/bin/python" "$RUNNER_TEMP/api-base/scripts/export_openapi.py" "$RUNNER_TEMP/base-reference"
+            python scripts/verify_api_digest.py "$RUNNER_TEMP/base.sha256" "$RUNNER_TEMP/base-reference/openapi.json"
+            base_contract="$RUNNER_TEMP/base-reference/openapi.json"
+          elif git cat-file -e "$BASE_SHA:docs/api/openapi.json" 2>/dev/null; then
             git show "$BASE_SHA:docs/api/openapi.json" > "$RUNNER_TEMP/base-openapi.json"
-            python scripts/check_api_compatibility.py "$RUNNER_TEMP/base-openapi.json" docs/api/openapi.json
+            base_contract="$RUNNER_TEMP/base-openapi.json"
           else
-            # The first snapshot is allowed ONLY against the reviewed PR #50 baseline.
-            if [ "$BASE_SHA" != "1f357c43b79d494894734d9bb7a9ef4fe94d4715" ]; then
-              echo "::error::Tracked API snapshot missing from unexpected base $BASE_SHA."
-              exit 1
-            fi
-            if ! git cat-file -e "$BASE_SHA:src/investment_ledger/http_api.py" 2>/dev/null; then
-              echo "::error::Initial baseline has no FastAPI source."
-              exit 1
-            fi
-            echo "::notice::Initial OpenAPI snapshot bootstrap against explicit PR #50 baseline; reviewer acceptance required."
+            echo "::error::API contract baseline missing; review blocked."
+            exit 1
           fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: backend-api-reference
-          path: ${{ runner.temp }}/api-reference
-          if-no-files-found: error
-          retention-days: 7
+          python scripts/check_api_compatibility.py "$base_contract" "$RUNNER_TEMP/api-reference/openapi.json" --summary-only
 
   postgres-integration:
     runs-on: ubuntu-latest
