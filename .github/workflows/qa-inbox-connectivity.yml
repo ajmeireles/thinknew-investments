@@ -1,0 +1,39 @@
+name: QA inbox connectivity
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/qa-inbox-connectivity.yml'
+permissions: {}
+jobs:
+  public-boundary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify public DNS and HTTPS boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          host=auth-qa-inbox.thinknew.pt
+          ns=$(dig +short NS thinknew.pt)
+          grep -Fxq seamus.ns.cloudflare.com. <<< "$ns"
+          grep -Fxq ullis.ns.cloudflare.com. <<< "$ns"
+          mx=$(dig +short MX qa.thinknew.pt)
+          for n in 1 2 3; do
+            grep -Eq "^[0-9]+ route${n}\.mx\.cloudflare\.net\.$" <<< "$mx"
+          done
+          echo "PASS: public NS and MX"
+          getent ahosts "$host" >/dev/null
+          echo "PASS: public hostname resolution"
+          probe() {
+            local expected="$1"
+            shift
+            local actual
+            actual=$(curl --silent --show-error --proto '=https' --connect-timeout 10 --max-time 20 --output /dev/null --write-out '%{http_code}' "$@")
+            test "$actual" = "$expected"
+            echo "PASS: HTTP $expected"
+          }
+          probe 404 "https://$host/"
+          probe 404 "https://$host/v1/qa-mail"
+          probe 401 -X POST -H 'Content-Type: application/json' --data '{}' "https://$host/v1/qa-mail"
+          probe 401 -X POST -H 'Authorization: Bearer invalid.synthetic.token' -H 'Content-Type: application/json' --data '{}' "https://$host/v1/qa-mail"
+          echo "NOT TESTED: authenticated OIDC, SMTP delivery, mailbox content and WorkOS"
