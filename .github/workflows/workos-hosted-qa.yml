@@ -15,6 +15,11 @@ on:
         type: boolean
         default: false
         required: true
+      mail_only:
+        description: 'Exercise email delivery via WorkOS API only (no browser or MFA)'
+        type: boolean
+        default: false
+        required: true
       confirm_cleanup:
         description: 'Authorize deletion only of the new run-owned QA identity'
         type: boolean
@@ -50,14 +55,14 @@ jobs:
         env:
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/qa-browsers
       - name: Package tested tooling only (no secrets)
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !inputs.probe_only && inputs.confirm_cleanup && vars.WORKOS_HOSTED_QA_ENABLED == 'true'
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !inputs.probe_only && !inputs.mail_only && inputs.confirm_cleanup && vars.WORKOS_HOSTED_QA_ENABLED == 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/qa-package"
           tar -cf "$RUNNER_TEMP/qa-package/browser.tar" -C "$GITHUB_WORKSPACE" frontend/tests/browser-tooling/node_modules -C "$RUNNER_TEMP" qa-browsers
           cd "$RUNNER_TEMP/qa-package"
           sha256sum browser.tar > SHA256SUMS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !inputs.probe_only && inputs.confirm_cleanup && vars.WORKOS_HOSTED_QA_ENABLED == 'true'
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !inputs.probe_only && !inputs.mail_only && inputs.confirm_cleanup && vars.WORKOS_HOSTED_QA_ENABLED == 'true'
         with:
           name: qa-tooling-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/qa-package/
@@ -66,7 +71,7 @@ jobs:
           if-no-files-found: error
 
   hosted-qa:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !inputs.probe_only && inputs.confirm_cleanup && vars.WORKOS_HOSTED_QA_ENABLED == 'true'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !inputs.probe_only && !inputs.mail_only && inputs.confirm_cleanup && vars.WORKOS_HOSTED_QA_ENABLED == 'true'
     needs: synthetic-qa
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -117,8 +122,44 @@ jobs:
           WORKOS_STAGING_API_KEY: ${{ secrets.WORKOS_STAGING_API_KEY }}
         run: python -m scripts.workos_qa_lifecycle cleanup
 
+  mail-qa:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !inputs.probe_only && inputs.mail_only && inputs.confirm_cleanup && vars.WORKOS_HOSTED_QA_ENABLED == 'true'
+    needs: synthetic-qa
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: workos-staging
+    concurrency:
+      group: workos-staging-qa
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      QA_CLEANUP_AUTHORIZED: ${{ inputs.confirm_cleanup }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Confirm dedicated QA address is unused
+        id: prepare
+        env:
+          WORKOS_STAGING_API_KEY: ${{ secrets.WORKOS_STAGING_API_KEY }}
+        run: python -m scripts.workos_qa_lifecycle prepare
+      - name: Verify genuine email delivery and confirmation
+        env:
+          WORKOS_STAGING_API_KEY: ${{ secrets.WORKOS_STAGING_API_KEY }}
+        run: python -m scripts.workos_qa_email_probe
+      - name: Delete only the newly created run-owned QA identity
+        if: always() && steps.prepare.outcome == 'success'
+        env:
+          WORKOS_STAGING_API_KEY: ${{ secrets.WORKOS_STAGING_API_KEY }}
+        run: python -m scripts.workos_qa_lifecycle cleanup
+
   oidc-probe:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.probe_only && !inputs.confirm_cleanup
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.probe_only && !inputs.mail_only && !inputs.confirm_cleanup
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     environment: workos-staging
