@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
-import { AccountProvider, returningFromAuth, useAccount } from "./features/auth/Account";
+import { AccountProvider, returningFromAuth, useAccount } from "./features/auth/AccountSession";
 import { InstitutionalHome } from "./pages/InstitutionalHome";
 import { LoginPage } from "./pages/LoginPage";
 import { InvestmentsApp } from "./InvestmentsApp";
