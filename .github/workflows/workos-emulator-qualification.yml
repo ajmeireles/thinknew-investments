@@ -21,32 +21,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Generate candidate emulator dependency lock
-        if: github.event_name == 'pull_request' && github.head_ref == 'fix/workos-regression-qualification'
+      - name: Install audited locked emulator dependencies
         run: |
-          mkdir -p "$RUNNER_TEMP/emulator-lock"
-          cd "$RUNNER_TEMP/emulator-lock"
-          npm init -y
-          npm install --package-lock-only --save-exact @workos/emulate@0.20.0
+          mkdir -p "$RUNNER_TEMP/workos-qualification"
+          cp frontend/tests/emulator-tooling/package*.json "$RUNNER_TEMP/workos-qualification/"
+          cd "$RUNNER_TEMP/workos-qualification"
           npm audit --audit-level=high
-      - name: Upload candidate dependency lock
-        if: github.event_name == 'pull_request' && github.head_ref == 'fix/workos-regression-qualification'
-        uses: actions/upload-artifact@v4
-        with:
-          name: emulator-dependency-lock
-          path: |
-            ${{ runner.temp }}/emulator-lock/package.json
-            ${{ runner.temp }}/emulator-lock/package-lock.json
-          retention-days: 7
-          if-no-files-found: error
+          npm ci --no-fund --no-audit
       - name: Verify isolated emulator with synthetic user
         shell: bash
         run: |
-          cd "$RUNNER_TEMP"
-          mkdir workos-qualification
-          cd workos-qualification
-          npm init -y
-          npm install --save-exact @workos/emulate@0.20.0
+          cd "$RUNNER_TEMP/workos-qualification"
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           import { createEmulator } from '@workos/emulate';
