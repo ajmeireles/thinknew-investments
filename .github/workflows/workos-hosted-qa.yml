@@ -165,7 +165,7 @@ jobs:
                   print(f"Claim {name}: " + ("MATCH" if claims.get(name) == expected_value else "MISMATCH"))
               for bearer, expected in [(None, 401), (token, 400)]:
                   stage = "authenticated-request" if bearer else "anonymous-request"
-                  headers = {"Content-Type": "application/json"}
+                  headers = {"Content-Type": "application/json", "User-Agent": "thinknew-oidc-probe/1.0"}
                   if bearer:
                       headers["Authorization"] = "Bearer " + bearer
                   req = urllib.request.Request(endpoint, data=b"{}", headers=headers, method="POST")
