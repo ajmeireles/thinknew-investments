@@ -1,8 +1,13 @@
 """Synthetic controls only; no real user, mail, or credentials."""
+import sys
 import unittest
-from scripts.workos_qa_helpers import (
-    QAError, enrollment_secret, ephemeral_password, totp, verification_code,
-)
+from pathlib import Path
+from unittest.mock import patch
+
+with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1]), *sys.path]):
+    from scripts.workos_qa_helpers import (
+        QAError, enrollment_secret, ephemeral_password, totp, verification_code,
+    )
 
 SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
 
