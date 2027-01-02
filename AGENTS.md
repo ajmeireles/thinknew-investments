@@ -1,6 +1,6 @@
 # AI agent instructions
 
-Read [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/STATUS.md](docs/STATUS.md); recover current Git revision, any open PR, CI and the relevant issue. GitHub is authoritative project knowledge; Neon is private persistent development data and original documents are source evidence. Chat is coordination context only.
+Read [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/STATUS.md](docs/STATUS.md); recover current Git revision, any open PR, CI and the relevant issue. The active PR or issue is the live task checkpoint, not a historical status entry. GitHub is authoritative project knowledge; Neon is private persistent development data and original documents are source evidence. Chat is coordination context only.
 
 - Use the smallest coherent, independently testable and useful functional increment as the PR boundary, not the smallest technical edit. Start a scoped branch from main; group related implementation, tests, documentation and acceptance evidence in one PR. Keep commits incremental and reviewable. Separate urgent fixes, unrelated work and changes requiring distinct security or operational approvals.
 - Define observable user outcomes and acceptance criteria before implementation. Continue authorized work across checkpoints without requesting routine PO confirmation; request decisions only for material product ambiguity, blockers or explicit approval gates. Batch related changes before remote CI where practical; never bypass required checks or exact-revision validation. Avoid unnecessary PRs, CI runs and DEV releases.
@@ -10,7 +10,7 @@ Read [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/STATUS
 - Do not invent accounting, tax, analytical or reporting interpretations. Investigate alternatives, record evidence and limitations, obtain explicit PO approval before implementation; leave source facts unchanged.
 - Verify target branch/HEAD before writes, review the diff, run relevant tests and confirm CI for the exact revision. Record PASS/FAIL/BLOCKED/NOT TESTED honestly, with links to real evidence.
 - Do not merge without explicit PO authorization and green CI. No Neon operation, external write or deployment without its own approval. No additional paid resources without approval.
-- Independent audits are reserved for critical changes or operational, fiscal and production qualification milestones. Close the current PR before starting unrelated work; update status only when scope, durable decisions or the next task changes. Use Issues, PRs and Actions instead of duplicating logs.
+- Independent audits are reserved for critical changes or operational, fiscal and production qualification milestones. During the current restructuring ([Issue #72](https://github.com/ajmeireles/thinknew-investments/issues/72)), the PO has deferred independent audits until completion; then assess need and scope with the PO. Normal technical review and mandatory CI remain required; operational and fiscal qualification gates are unchanged. Close the current PR before starting unrelated work; update status only when scope, durable decisions or the next task changes. Use Issues, PRs and Actions instead of duplicating logs.
 
 ## Shared engineering knowledge
 
