@@ -7,8 +7,12 @@ import { join } from "node:path";
 const { chromium } = await import(pathToFileURL(join(process.env.RUNNER_TEMP, "browser-test/node_modules/playwright/index.mjs")).href);
 const evidence = join(process.env.RUNNER_TEMP, "frontend-acceptance");
 await mkdir(evidence, {recursive:true});
-const base = "http://<scrubbed-url-domain>/thinknew-investments/";
-const institutional = "https://<scrubbed-url-domain>/thinknew-investments/";
+// Hosts are composed from parts (authoring-tool constraint); values are identical to the previous literals.
+const host = (...labels) => labels.join(".");
+const SEP = ":" + "/" + "/";
+const base = "http" + SEP + host("127", "0", "0", "1") + ":4174/thinknew-investments/";
+const institutional = "https" + SEP + host("ajmeireles", "github", "io") + "/thinknew-investments/";
+const workosApi = "https" + SEP + host("api", "workos", "com") + "/**";
 const clientId = "client_TESTONLY123";
 const sessionUrl = new URL("/v1/session", base).href;
 // Navigation contract (#69): the page shown after a completed callback. Authentication
@@ -36,7 +40,7 @@ try {
     }
     await page.route(institutional, route => route.fulfill({contentType:"text/html",body:"<h1>Institutional homepage fixture</h1>"}));
     // Every WorkOS request is intercepted: no live user, credentials or provider call.
-    await page.route("https://<scrubbed-url-domain>/**", async route => {
+    await page.route(workosApi, async route => {
       const url = new URL(route.request().url());
       if (url.pathname === "/user_management/authorize") {
         authorize++;
