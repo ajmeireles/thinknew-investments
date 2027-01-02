@@ -27,3 +27,11 @@ Read [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/STATUS
 - Qualify continuity with a fresh session or independent LLM given only the repository URL and target ref, in read-only mode. Compare recovered scope, revision, active task, evidence, restrictions and next action against GitHub; record actual results in the relevant PR or Issue. Distinguish read-only recovery from interrupted-work replay and autonomous execution; unperformed tests remain NOT TESTED.
 
 - API changes must include generated OpenAPI evidence, documented error responses, contract tests and a reviewed compatibility assessment. Preserve revision-linked contracts durably; do not treat expiring artifacts as historical archives. See [API contract](docs/API_CONTRACT.md).
+
+## PO-authorized UI-only fast lane
+
+- Exception to the general PR workflow: use the permanent `dev` branch for small presentation-only changes requested by the PO. One request, one small reversible commit; no individual PR. Never push directly to main.
+- Scope: copy, styling, layout, responsive presentation and landing-page selection without changing authentication or authorization. Backend, financial logic, data models, migrations, permissions, secrets and production configuration remain outside this exception.
+- Run available relevant tests before committing where possible; otherwise disclose the limitation and use exact-revision CI. The PO validates the deployed UI. Revert failed changes with a new commit; never force push.
+- Automatic synthetic DEV publication is authorized only after the existing frontend checks pass and deployment isolation is verified. Do not overwrite another active deployment or weaken existing gates. Promotion to main retains explicit human approval and green CI.
+- Keep dev synchronized with main without discarding changes. Existing engineering work and its PR workflow remain unchanged.
