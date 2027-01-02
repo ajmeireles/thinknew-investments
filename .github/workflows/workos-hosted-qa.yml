@@ -144,6 +144,7 @@ jobs:
 
           opener = urllib.request.build_opener(NoRedirect())
           endpoint = "https://auth-qa-inbox.thinknew.pt/v1/qa-mail"
+          stage = 'token-request'
           try:
               url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
               url += ("&" if "?" in url else "?") + urllib.parse.urlencode(
@@ -154,7 +155,16 @@ jobs:
               })
               with opener.open(req, timeout=15) as response:
                   token = json.loads(response.read(32768))["value"]
+              print("PASS: token obtained")
+              stage = "token-claims"
+              import base64
+              part = token.split(".")[1]
+              claims = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+              expected_claims = {"iss":"https://token.actions.githubusercontent.com", "aud":"thinknew-workos-staging-qa-inbox", "repository":"ajmeireles/thinknew-investments", "repository_id":"1519321660", "environment":"workos-staging", "ref":"refs/heads/main", "workflow_ref":"ajmeireles/thinknew-investments/.github/workflows/workos-hosted-qa.yml@refs/heads/main", "event_name":"workflow_dispatch", "runner_environment":"github-hosted"}
+              for name, expected_value in expected_claims.items():
+                  print(f"Claim {name}: " + ("MATCH" if claims.get(name) == expected_value else "MISMATCH"))
               for bearer, expected in [(None, 401), (token, 400)]:
+                  stage = "authenticated-request" if bearer else "anonymous-request"
                   headers = {"Content-Type": "application/json"}
                   if bearer:
                       headers["Authorization"] = "Bearer " + bearer
@@ -166,9 +176,11 @@ jobs:
                       status = error.code
                       error.close()
                   if status != expected:
-                      raise RuntimeError("unexpected status")
+                      raise SystemExit(f"FAIL: {stage}: HTTP {status}, expected {expected}")
                   print(f"PASS: expected HTTP {expected}")
-          except Exception:
-              raise SystemExit("FAIL: OIDC boundary probe; no response body or token logged") from None
+          except urllib.error.HTTPError as error:
+              raise SystemExit(f"FAIL: {stage}: HTTP {error.code}") from None
+          except Exception as error:
+              raise SystemExit(f"FAIL: {stage}: {type(error).__name__}") from None
           print("NOT TESTED: mailbox retrieval, SMTP, WorkOS")
           PY
