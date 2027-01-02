@@ -21,6 +21,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Generate candidate emulator dependency lock
+        if: github.event_name == 'pull_request' && github.head_ref == 'fix/workos-regression-qualification'
+        run: |
+          mkdir -p "$RUNNER_TEMP/emulator-lock"
+          cd "$RUNNER_TEMP/emulator-lock"
+          npm init -y
+          npm install --package-lock-only --save-exact @workos/emulate@0.20.0
+          npm audit --audit-level=high
+      - name: Upload candidate dependency lock
+        if: github.event_name == 'pull_request' && github.head_ref == 'fix/workos-regression-qualification'
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-dependency-lock
+          path: |
+            ${{ runner.temp }}/emulator-lock/package.json
+            ${{ runner.temp }}/emulator-lock/package-lock.json
+          retention-days: 7
+          if-no-files-found: error
       - name: Verify isolated emulator with synthetic user
         shell: bash
         run: |
