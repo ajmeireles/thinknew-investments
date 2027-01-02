@@ -160,3 +160,33 @@ jobs:
           JS
           trap 'rm -f emulator-test.html emulator-test.jsx emulator-test.mjs' EXIT
           node emulator-test.mjs
+          # Exercise the actual application in a temporary test-only source copy.
+          cp src/features/auth/Account.tsx "$RUNNER_TEMP/Account.original.tsx"
+          trap 'cp "$RUNNER_TEMP/Account.original.tsx" src/features/auth/Account.tsx; rm -f emulator-test.html emulator-test.jsx emulator-test.mjs' EXIT
+          python - <<'PY'
+          from pathlib import Path
+          p=Path("src/features/auth/Account.tsx")
+          s=p.read_text()
+          old="devMode={false}"
+          assert s.count(old)==1
+          s=s.replace(old,"devMode={true} apiHostname={location.hostname} port={Number(location.port)} https={false}")
+          old="returnTo: logoutReturnTo"
+          assert s.count(old)==1
+          s=s.replace(old,"returnTo: appRoot")
+          p.write_text(s)
+          PY
+          python - <<'PY'
+          from pathlib import Path
+          p=Path("emulator-test.mjs")
+          s=p.read_text()
+          s=s.replace("configFile:false,server:", "configFile:false,base:'/thinknew-investments/',server:")
+          s=s.replace("const app = base+'/emulator-test.html';","const app = base+'/thinknew-investments/';")
+          s=s.replace("await page.goto(app);","await page.addInitScript(()=>{if(location.hash==='#/login')sessionStorage.setItem('intermediate','yes');});\n            await page.goto(app);",1)
+          s=s.replace("page.getByRole('button',{name:'Sign in',exact:true})","page.getByRole('link',{name:'Entrar',exact:true})")
+          s=s.replace("await page.getByText(email,{exact:true}).waitFor();","await page.getByRole('button',{name:'Account',exact:true}).waitFor();\n            assert.ok(await page.getByRole('button',{name:'Account',exact:true}).innerText().then(t=>t.includes(email)));",1)
+          s=s.replace("assert.equal(ws.sessions.count(),1);","assert.equal(ws.sessions.count(),1);\n            assert.equal(await page.evaluate(()=>sessionStorage.getItem('intermediate')),null);")
+          s=s.replace("await page.reload();\n            await page.getByText(email,{exact:true}).waitFor();","await page.reload();\n            await page.getByRole('link',{name:'Abrir plataforma',exact:true}).click();\n            await page.getByRole('button',{name:'Account',exact:true}).waitFor();")
+          s=s.replace("await page.getByRole('button',{name:'Sign out',exact:true}).click();","await page.getByRole('button',{name:'Account',exact:true}).click();\n            await page.getByRole('menuitem',{name:'Sign out',exact:true}).click();")
+          p.write_text(s)
+          PY
+          VITE_WORKOS_CLIENT_ID=client_TESTONLY123 node emulator-test.mjs
