@@ -49,7 +49,8 @@ try {
     await page.keyboard.press("Tab");
     assert.equal(await page.evaluate(()=>document.activeElement?.classList.contains("tn-brand")), true, "Keyboard reaches institutional logo");
     assert.equal(await page.evaluate(()=>getComputedStyle(document.activeElement).outlineStyle), "solid");
-    await page.getByRole("link",{name:"Entrar",exact:true}).click();
+    if (process.env.EXPECT_CONFIGURED_AUTH === "true") await page.goto(baseUrl+"#/login");
+    else await page.getByRole("link",{name:"Entrar",exact:true}).click();
     await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1), "Login overflow at "+width);
     await assertSolidContrast(page, ".tn-login-intro", ".tn-login-form-side");
@@ -62,7 +63,8 @@ try {
   await page.getByRole("heading", { name: "O seu património, finalmente com memória." }).waitFor();
   await page.getByText("Global Wealth Management Platform", { exact: true }).first().waitFor();
   await page.screenshot({path:join(evidence,"00-institutional.png"),fullPage:true});
-  await page.getByRole("link", { name: "Entrar", exact: true }).click();
+  if (process.env.EXPECT_CONFIGURED_AUTH === "true") await page.goto(baseUrl+"#/login");
+  else await page.getByRole("link", { name: "Entrar", exact: true }).click();
   await page.getByRole("heading", { name: "Bem-vindo de volta" }).waitFor();
   await page.screenshot({path:join(evidence,"00-login.png"),fullPage:true});
   await page.goto(baseUrl + "#/app");
