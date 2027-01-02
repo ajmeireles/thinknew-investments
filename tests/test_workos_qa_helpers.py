@@ -41,6 +41,11 @@ class QAHelpersTest(unittest.TestCase):
     def test_mail(self):
         self.assertEqual(verification_code(mail(), 101, 100, 102), "123456")
 
+    def test_mail_with_mx_comments(self):
+        raw = mail(auth="mx.cloudflare.net; spf=pass (sender (nested) verified) "
+                        "smtp.mailfrom=workos.dev; dmarc=pass (p=reject; test) header.from=workos.dev")
+        self.assertEqual(verification_code(raw, 101, 100, 102), "123456")
+
     def test_rejects_stale_or_future(self):
         for receipt, start, now in [(99, 100, 102), (103, 100, 102), (101, 100, 702)]:
             with self.assertRaises(QAError):
@@ -52,7 +57,10 @@ class QAHelpersTest(unittest.TestCase):
             mail(auth="other.example; dmarc=pass header.from=workos.dev\r\n"
                       "Authentication-Results: mx.cloudflare.net; dmarc=pass header.from=workos.dev"),
             mail(auth="mx.cloudflare.net; dmarc=pass header.from=evil.invalid"),
-            mail(auth="mx.cloudflare.net; dmarc=pass header.from=workos.dev (forged)"),
+            mail(auth="mx.cloudflare.net; dmarc=pass header.from=evil.invalid (header.from=workos.dev)"),
+            mail(auth="mx.cloudflare.net; dmarc=pass (unterminated header.from=workos.dev"),
+            mail(auth="mx.cloudflare.net; dmarc=pass header.from=workos.dev header.from=evil.invalid"),
+            mail(auth="mx.cloudflare.net; dmarc=pass header.from=workos.dev; dmarc=fail header.from=workos.dev"),
             mail(sender="welcome@workos.dev.evil.invalid"),
             mail(recipient="other@example.invalid"),
             mail(subject="Verify your email"),

@@ -2,17 +2,17 @@
 import {chromium} from "../../frontend/tests/browser-tooling/node_modules/playwright/index.mjs";
 import {spawnSync} from "node:child_process";
 import assert from "node:assert/strict";
+import {pathToFileURL} from "node:url";
 const APP="https://ajmeireles.github.io/thinknew-investments/";
 const AUTH="https://real-town-99-staging.authkit.app";
 const INBOX="https://auth-qa-inbox.thinknew.pt/v1/qa-mail";
 const QA="auth@qa.thinknew.pt";
 const audience="thinknew-workos-staging-qa-inbox";
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-let stage="configuration";
-let browser;
+const safeEnv=()=>Object.fromEntries(["PATH","HOME","TMPDIR","LANG","PLAYWRIGHT_BROWSERS_PATH"].filter(k=>process.env[k]).map(k=>[k,process.env[k]]));
 function helper(op, data={}){
-  const script="import json,sys; from scripts.workos_qa_helpers import ephemeral_password,totp,verification_code; d=json.load(sys.stdin); op=d.pop('op'); print(ephemeral_password() if op=='password' else totp(d['secret'],d['timestamp']) if op=='totp' else verification_code(d['raw'].encode(),d['received'],d['since'],d['now']))";
-  const result=spawnSync("python",["-c",script],{input:JSON.stringify({op,...data}),encoding:"utf8",stdio:["pipe","pipe","pipe"]});
+  const script="import json,sys; from scripts.workos_qa_helpers import ephemeral_password,totp,verification_code,enrollment_secret; d=json.load(sys.stdin); op=d.pop('op'); print(ephemeral_password() if op=='password' else totp(d['secret'],d['timestamp']) if op=='totp' else enrollment_secret(d['uri']) if op=='enrollment' else verification_code(d['raw'].encode(),d['received'],d['since'],d['now']))";
+  const result=spawnSync("python",["-c",script],{input:JSON.stringify({op,...data}),encoding:"utf8",env:safeEnv(),stdio:["pipe","pipe","pipe"]});
   if(result.status!==0) throw new Error("helper failed");
   return result.stdout.trim();
 }
@@ -73,6 +73,14 @@ async function logout(page){
   await page.getByRole("menuitem",{name:"Sign out",exact:true}).click();
   await page.waitForURL(APP);
   await page.getByRole("heading",{name:"O seu património, finalmente com memória."}).waitFor();
+  await page.goBack();
+  if(new URL(page.url()).origin===new URL(APP).origin){
+    await page.getByRole("heading",{name:/^Bem-vindo de volta$|^O seu património, finalmente com memória\.$/}).waitFor();
+    assert.equal(await page.locator(".shell").count(),0);
+    pass("browser back returned to anonymous application");
+  }else{
+    console.log("NOT TESTED: browser back returned to a different origin");
+  }
   await page.goto(APP+"#/app");
   await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
   assert.equal(await page.locator(".shell").count(),0);
@@ -80,71 +88,95 @@ async function logout(page){
   await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
   assert.equal(await page.locator(".shell").count(),0);
 }
-try{
-  assert.equal(process.env.GITHUB_REF,"refs/heads/main");
-  assert.equal(process.env.GITHUB_EVENT_NAME,"workflow_dispatch");
-  assert.match(process.env.GITHUB_RUN_ID,/^\d+$/);
-  assert.match(process.env.GITHUB_RUN_ATTEMPT,/^\d+$/);
-  // Only short-lived credentials; no storage or artifact. Browser subprocess
-  // does not inherit the OIDC request token or repository secrets.
-  const password=helper("password");
-  const env=Object.fromEntries(["PATH","HOME","TMPDIR","LANG","PLAYWRIGHT_BROWSERS_PATH"].filter(k=>process.env[k]).map(k=>[k,process.env[k]]));
-  browser=await chromium.launch({env});
-  const context=await browser.newContext({locale:"en-US",serviceWorkers:"block"});
-  await context.route("**/*",route=>{
-    const url=new URL(route.request().url());
-    return [new URL(APP).origin,AUTH,"https://api.workos.com"].includes(url.origin)?route.continue():route.abort();
-  });
-  const page=await context.newPage();page.setDefaultTimeout(20000);
-  stage="anonymous route";
+// The same journey runs against a fully intercepted fixture in PR CI.
+export async function runJourney(page,{password,marker,mailCode,onStage=()=>{},otp=currentCode}){
+  let stage;
+  const setStage=value=>{stage=value;onStage(value);};
+  setStage("anonymous route");
   await page.goto(APP+"#/app");await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
   assert.equal(await page.locator(".shell").count(),0);pass(stage);
-  stage="institutional entry";
+  setStage("institutional entry");
   await page.goto(APP);await page.getByRole("link",{name:"Entrar",exact:true}).click();
   await page.waitForURL(u=>u.origin===AUTH);pass(stage);
-  stage="registration";
+  setStage("registration");
   await page.getByRole("link",{name:/^Sign up$|^Inscrever-se$/i}).click();
   await page.getByLabel(/First name|^Nome$/i).fill("ThinkNew");
-  await page.getByLabel(/Last name|Sobrenome|Apelido/i).fill("QA-"+process.env.GITHUB_RUN_ID+"-"+process.env.GITHUB_RUN_ATTEMPT);
+  await page.getByLabel(/Last name|Sobrenome|Apelido/i).fill(marker);
   await page.getByLabel(/^Email$|^E-mail$/i).fill(QA);await clickContinue(page);
   authPage(page);await page.getByLabel(/^Password$|Palavra-passe/i).fill(password);
-  const token=await oidc(), since=Date.now();
+  const since=Date.now();
   await clickContinue(page);
   // Never obtain provider-side verification codes directly. Verify delivery
   // through the dedicated inbox, not merely a successful provider response.
-  stage="email verification";
+  setStage("email verification");
   await page.getByText(/verify your email|check your email|verific.*e-mail/i).first().waitFor();
-  await codeField(page,await emailCode(token,since));
+  await codeField(page,await mailCode(since));
   await page.getByText(/set up an authenticator|configurar um aplicativo autenticador/i).first().waitFor();pass(stage);
-  stage="MFA enrollment";
-  const setup=page.getByText(/view (the )?setup key|show setup key|ver a chave de configuração/i,{exact:false});
-  assert.equal(await setup.count(),1);await setup.click();
-  const text=await page.locator("body").innerText();
-  const possible=[...new Set(text.match(/\b[A-Z2-7]{16,128}\b/g)||[])];
-  assert.equal(possible.length,1);
-  const secret=possible[0];
-  await codeField(page,await currentCode(secret));
-  stage="authenticated application";await assertApp(page);pass("MFA enrollment and "+stage);
-  stage="reload restoration";
+  setStage("MFA enrollment");
+  authPage(page);
+  // Accept only a provider-supplied otpauth URI. Never infer identity or
+  // enrollment parameters from arbitrary text or a bare setup key.
+  const uris=await page.locator('a[href^="otpauth://"], input[value^="otpauth://"]').evaluateAll(
+    els=>[...new Set(els.map(e=>e.getAttribute("href")||e.value))]);
+  assert.equal(uris.length,1,"Provider did not expose a unique enrollment URI");
+  const secret=helper("enrollment",{uri:uris[0]});
+  await codeField(page,await otp(secret));
+  setStage("authenticated application");await assertApp(page);pass("MFA enrollment and "+stage);
+  setStage("reload restoration");
   await page.goto(APP+"#/app");await page.reload();await assertApp(page);pass(stage);
-  stage="institutional logout";await logout(page);pass(stage);
-  stage="second sign-in";
+  setStage("institutional logout");await logout(page);pass(stage);
+  setStage("second sign-in");
   await page.goto(APP);await page.getByRole("link",{name:"Entrar",exact:true}).click();
   await page.waitForURL(u=>u.origin===AUTH);
   await page.getByLabel(/^Email$|^E-mail$/i).fill(QA);await clickContinue(page);
-  authPage(page);await page.getByLabel(/^Password$|Palavra-passe/i).fill(password);await clickContinue(page);
-  stage="MFA challenge";
+  authPage(page);
+  const passwordInput=page.getByLabel(/^Password$|Palavra-passe/i);
+  await passwordInput.fill(password+"-wrong");
+  await rejected(page,()=>clickContinue(page),/invalid password|incorrect password|invalid credentials|palavra-passe incorreta/i);
+  await passwordInput.fill(password);await clickContinue(page);
+  pass("invalid password rejected");
+  setStage("MFA challenge");
   await page.getByText(/check your authenticator|verify your authenticator|verifique seu aplicativo autenticador/i).first().waitFor();
-  const valid=await currentCode(secret);
+  const valid=await otp(secret);
   const wrong=String((Number(valid)+1)%1000000).padStart(6,"0");
-  await codeField(page,wrong);
-  await page.getByText(/invalid code|incorrect code|código inválido|código incorreto/i).first().waitFor();
-  assert.equal(await page.locator(".shell").count(),0);pass("invalid MFA rejected");
-  await codeField(page,await currentCode(secret));await assertApp(page);pass("valid MFA accepted");
-  stage="second logout";await logout(page);pass(stage);
-  console.log("NOT TESTED: provider-side revocation API, complete accessibility and password failure.");
-}catch{
-  // Playwright exceptions can include URLs and typed values: never emit them.
-  console.error("FAIL or BLOCKED: "+stage+" (no sensitive diagnostics emitted)");
-  process.exitCode=1;
-}finally{if(browser)await browser.close();}
+  await rejected(page,()=>codeField(page,wrong),/invalid code|incorrect code|código inválido|código incorreto/i);
+  pass("invalid MFA rejected");
+  await codeField(page,await otp(secret));await assertApp(page);pass("valid MFA accepted");
+  setStage("second logout");await logout(page);pass(stage);
+  console.log("NOT TESTED: provider-side revocation API and complete accessibility.");
+}
+
+async function rejected(page,submit,message){
+  authPage(page);
+  const alert=page.getByRole("alert").filter({hasText:message});
+  assert.equal(await alert.count(),0,"Rejection already visible before submission");
+  const response=page.waitForResponse(r=>new URL(r.url()).origin===AUTH
+    && r.request().method()==="POST" && [400,401,403,422].includes(r.status()));
+  await Promise.all([response,submit()]);
+  await alert.waitFor();
+  authPage(page);
+}
+
+async function main(){
+  let stage="configuration",browser;
+  try{
+    assert.equal(process.env.GITHUB_REF,"refs/heads/main");
+    assert.equal(process.env.GITHUB_EVENT_NAME,"workflow_dispatch");
+    assert.match(process.env.GITHUB_RUN_ID,/^\d+$/);
+    assert.match(process.env.GITHUB_RUN_ATTEMPT,/^\d+$/);
+    const password=helper("password");
+    browser=await chromium.launch({env:safeEnv()});
+    const context=await browser.newContext({locale:"en-US",serviceWorkers:"block"});
+    await context.route("**/*",route=>{
+      const url=new URL(route.request().url());
+      return [new URL(APP).origin,AUTH,"https://api.workos.com"].includes(url.origin)?route.continue():route.abort();
+    });
+    const page=await context.newPage();page.setDefaultTimeout(20000);
+    await runJourney(page,{password,marker:"QA-"+process.env.GITHUB_RUN_ID+"-"+process.env.GITHUB_RUN_ATTEMPT,
+      onStage:value=>{stage=value;},mailCode:async since=>emailCode(await oidc(),since)});
+  }catch{
+    console.error("FAIL or BLOCKED: "+stage+" (no sensitive diagnostics emitted)");
+    process.exitCode=1;
+  }finally{if(browser)await browser.close();}
+}
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href)await main();

@@ -81,6 +81,52 @@ class VisibleText(HTMLParser):
             self.text.append(data)
 
 
+def validate_authentication_results(value):
+    """Bounded RFC 8601 subset: balanced comments, unquoted tokens only.
+
+    Comments never contribute properties or separators. Quoted values and
+    unsupported syntax fail closed; this is not a general RFC 8601 parser.
+    """
+    clean = []
+    depth = 0
+    escaped = False
+    for char in value:
+        if depth:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+                if not depth:
+                    clean.append(" ")
+        elif char == "(":
+            depth = 1
+        elif char in ')"\\':
+            raise ValueError
+        else:
+            clean.append(char)
+    if depth or escaped:
+        raise ValueError
+    parts = "".join(clean).split(";")
+    if parts[0].strip().lower() != "mx.cloudflare.net":
+        raise ValueError
+    dmarc = [p.strip().lower() for p in parts[1:] if re.match(r"\s*dmarc\s*=", p, re.I)]
+    if len(dmarc) != 1:
+        raise ValueError
+    tokens = dmarc[0].split()
+    if not tokens or tokens[0] != "dmarc=pass":
+        raise ValueError
+    properties = tokens[1:]
+    if not all(re.fullmatch(r"[a-z0-9_-]+\.[a-z0-9_-]+=[a-z0-9_.@+-]+", p) for p in properties):
+        raise ValueError
+    names = [p.split("=", 1)[0] for p in properties]
+    if len(names) != len(set(names)) or "header.from=workos.dev" not in properties:
+        raise ValueError
+
+
 def verification_code(raw, received_at, requested_at, now):
     """Parse fresh MIME from the dedicated Cloudflare MX path.
 
@@ -110,16 +156,7 @@ def verification_code(raw, received_at, requested_at, now):
         results = message.get_all("Authentication-Results", [])
         if not results:
             raise ValueError
-        parts = str(results[0]).split(";")
-        if parts[0].strip().lower() != "mx.cloudflare.net":
-            raise ValueError
-        # Reject comments, quotes and ambiguous syntax instead of treating a
-        # partial regex match as an RFC 8601 parser.
-        if any(c in str(results[0]) for c in '()"\\'):
-            raise ValueError
-        dmarc = [p.strip().lower() for p in parts[1:] if re.match(r"\s*dmarc\s*=", p, re.IGNORECASE)]
-        if len(dmarc) != 1 or not re.fullmatch(r"dmarc=pass\s+header\.from=workos\.dev", dmarc[0]):
-            raise ValueError
+        validate_authentication_results(str(results[0]))
         codes = set()
         for part in message.walk():
             if part.get_content_disposition() == "attachment":
