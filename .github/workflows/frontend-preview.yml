@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - test/workos-emulator-qualification
     paths:
       - 'frontend/**'
       - 'src/investment_ledger/**'
@@ -59,12 +60,12 @@ jobs:
           retention-days: 7
           if-no-files-found: error
       - name: Build unconfigured public preview
-        if: github.event_name == 'pull_request'
+        if: github.ref != 'refs/heads/main'
         env:
           VITE_WORKOS_CLIENT_ID: ''
         run: npm run build
       - name: Build configured DEV preview
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         env:
           VITE_WORKOS_CLIENT_ID: ${{ vars.WORKOS_CLIENT_ID }}
         run: npm run build
@@ -80,7 +81,7 @@ jobs:
         run: npm run build -- --outDir dist-api-test
       - name: Browser smoke tests
         env:
-          EXPECT_CONFIGURED_AUTH: ${{ github.event_name != 'pull_request' && vars.WORKOS_CLIENT_ID != '' }}
+          EXPECT_CONFIGURED_AUTH: ${{ github.ref == 'refs/heads/main' && vars.WORKOS_CLIENT_ID != '' }}
         run: |
           mkdir -p "$RUNNER_TEMP/browser-test"
           cp tests/browser-tooling/package*.json "$RUNNER_TEMP/browser-test/"

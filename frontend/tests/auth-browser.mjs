@@ -84,6 +84,23 @@ try {
     });
     if (scenario==="unsolicited") {
       await page.goto(base+"?code=unsolicited-code");
+    } else if (scenario !== "sign-up") {
+      const entryLabels = {"sign-in":"Entrar",unbound:"Conhecer a plataforma","invalid-token":"Explorar a visão",unavailable:"Área reservada"};
+      const label = entryLabels[scenario] ?? "Entrar";
+      await page.addInitScript(() => {
+        const record = () => {
+          if (location.hash === "#/login") sessionStorage.setItem("test-visited-intermediate-login", "yes");
+        };
+        record();
+        addEventListener("hashchange", record);
+      });
+      await page.goto(base);
+      await page.getByRole("heading",{name:"O seu património, finalmente com memória."}).waitFor();
+      const entry = page.getByRole("link",{name:label,exact:true});
+      await entry.and(page.locator(":not([aria-disabled=true])")).waitFor();
+      await entry.click();
+      await page.waitForFunction(()=>location.search.includes("code=") || location.search.includes("error=") || !!document.querySelector(".shell") || !!document.querySelector(".tn-login-page"));
+      assert.equal(await page.evaluate(()=>sessionStorage.getItem("test-visited-intermediate-login")),null,"institutional CTA must skip intermediate login route");
     } else {
       await page.goto(base+"#/login");
       await page.getByRole("heading",{name:"Bem-vindo de volta"}).waitFor();
@@ -184,7 +201,7 @@ try {
     assert.deepEqual(errors,[]);
     await page.close();
   }
-  await writeFile(join(evidence,"auth-acceptance.md"), `# Account acceptance\n\nRevision: ${process.env.GITHUB_SHA ?? "local"}\n\nPASS: SDK registration and login authorization URLs, S256 PKCE exchange, synthetic identity display, callback cleanup, synthetic institutional logout navigation and anonymous direct-route denial, rejection, cancellation, unsolicited callback, no WorkOS tokens stored in localStorage; actual local FastAPI signature verification and synthetic tenant authorization, automatic session verification, navigation without duplicate requests, retry, header identity and logout clearing, unverified identity rejection, unknown tenant denial, API unavailability and invalid signature denial. PASS: sign-in session restoration after reload using the SDK cookie-marker contract, followed by logout and rejection of a stale marker against a simulated revoked provider session. All WorkOS requests intercepted; no real authentication, MFA, provider cookie behavior, provider-side revocation or provider configuration qualified.\n`);
+  await writeFile(join(evidence,"auth-acceptance.md"), `# Account acceptance\n\nRevision: ${process.env.GITHUB_SHA ?? "local"}\n\nPASS: direct institutional CTA authorization without intermediate login route, SDK registration and login authorization URLs, S256 PKCE exchange, synthetic identity display, callback cleanup, synthetic institutional logout navigation and anonymous direct-route denial, rejection, cancellation, unsolicited callback, no WorkOS tokens stored in localStorage; actual local FastAPI signature verification and synthetic tenant authorization, automatic session verification, navigation without duplicate requests, retry, header identity and logout clearing, unverified identity rejection, unknown tenant denial, API unavailability and invalid signature denial. PASS: sign-in session restoration after reload using the SDK cookie-marker contract, followed by logout and rejection of a stale marker against a simulated revoked provider session. All WorkOS requests intercepted; no real authentication, MFA, provider cookie behavior, provider-side revocation or provider configuration qualified.\n`);
   console.log("Auth browser acceptance PASS (intercepted WorkOS endpoints only)");
 } finally {
   await browser.close();
