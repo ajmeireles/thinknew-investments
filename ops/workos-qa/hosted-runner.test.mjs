@@ -26,7 +26,8 @@ test("same hosted journey, intercepted provider and application, no outbound net
     let account=false,session=false,wrongPassword=0,wrongMfa=0,mailChecks=0,logouts=0,blocked=0;
     await context.route("**/*",async route=>{
       const req=route.request(),u=new URL(req.url()),data=new URLSearchParams(req.postData()||"");
-      const html=(body,status=200)=>route.fulfill({status,contentType:"text/html",body:`<!doctype html><html><body>${body}</body></html>`});
+      console.log("fixture request:",req.method(),u.origin,u.pathname,"session:",session);
+      const html=(body,status=200)=>route.fulfill({status,headers:{"cache-control":"no-store"},contentType:"text/html",body:`<!doctype html><html><body>${body}</body></html>`});
       // Script navigation ensures the destination is separately intercepted by Playwright.
       const redirect=url=>html(`<script>location.replace(${JSON.stringify(url)})</script>`);
       if(u.origin===new URL(APP).origin && u.pathname===new URL(APP).pathname){
@@ -65,8 +66,13 @@ test("same hosted journey, intercepted provider and application, no outbound net
       }
     });
     const stages=[];
-    await runJourney(page,{password:PASSWORD,marker,mailCode:async()=>"123456",
-      otp:async secret=>{assert.equal(secret,SECRET);return OTP;},onStage:s=>stages.push(s)});
+    try{
+      await runJourney(page,{password:PASSWORD,marker,mailCode:async()=>"123456",
+        otp:async secret=>{assert.equal(secret,SECRET);return OTP;},onStage:s=>stages.push(s)});
+    }catch(error){
+      console.log("synthetic fixture failure:",page.url(),await page.locator("body").innerText().catch(()=>"unavailable"));
+      throw error;
+    }
     assert.equal(wrongPassword,1);assert.equal(wrongMfa,1);assert.equal(mailChecks,1);
     assert.equal(logouts,2);assert.equal(session,false);assert.equal(blocked,0);
     assert.ok(stages.includes("reload restoration"));assert.ok(stages.includes("second logout"));
