@@ -53,7 +53,10 @@ def cleanup_id(user, expected_marker, start):
     user_id = user.get("id", "")
     if not re.fullmatch(r"user_[A-Za-z0-9_]+", user_id):
         raise ValueError
-    created = datetime.datetime.fromisoformat(user["created_at"].replace("Z", "+00:00")).timestamp()
+    created_at = datetime.datetime.fromisoformat(user["created_at"])
+    if created_at.tzinfo is None:
+        raise ValueError
+    created = created_at.timestamp()
     if not start <= created <= datetime.datetime.now(datetime.UTC).timestamp() + 10:
         raise ValueError
     return user_id
@@ -89,6 +92,6 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except Exception:
+    except Exception:  # noqa: BLE001 - suppress all sensitive provider diagnostics at CLI boundary
         print("BLOCKED: QA identity guard failed; no sensitive details emitted.", file=sys.stderr)
         sys.exit(1)
