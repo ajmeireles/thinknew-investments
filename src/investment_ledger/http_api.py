@@ -22,7 +22,14 @@ class Capabilities(BaseModel):
     private_data: Literal[False] = False
 
 
-app = FastAPI(title="ThinkNew Investments API", version="0.1.0")
+# Enable only for local development or behind a qualified access boundary.
+docs_enabled = os.getenv("THINKNEW_ENABLE_API_DOCS") == "true"
+app = FastAPI(
+    title="ThinkNew Investments API", version="0.1.0",
+    docs_url="/docs" if docs_enabled else None,
+    redoc_url="/redoc" if docs_enabled else None,
+    openapi_url="/openapi.json" if docs_enabled else None,
+)
 
 
 @app.get("/health", response_model=Health, operation_id="getHealth")

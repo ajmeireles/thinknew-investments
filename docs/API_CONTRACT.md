@@ -37,3 +37,7 @@ All eight reconstruction jobs passed in [run 53186854912](https://github.com/ajm
 Independent review at `bff1009bf231270bcca09991e7e46afb4d0b3992` returned REQUEST CHANGES. P1-01 adds shared path parameter comparison and negative tests; P1-02 restricts the initial untracked-baseline exception to the explicitly reviewed PR #50 main SHA, with a failing gate on any other base; P1-03 gates the static Pages artifact against both committed JSON and the prior frontend export. Further negative tests cover operation-level security, referenced schemas, removed required properties and deliberate conservative false positives. A passing gate is a review requirement rather than a full semantic proof.
 
 Historical reconstruction snapshots and provenance remain in Git. The reconstruction workflow is manual-only (`workflow_dispatch`), not an automatic recurring eight-job matrix. Reconstructed dependency environments cannot be certified identical to original environments; these records retain that qualification. No merge or deployment was authorized for the corrections.
+
+## Native documentation access
+
+HTTP documentation routes are disabled by default. `THINKNEW_ENABLE_API_DOCS=true` enables Swagger UI, ReDoc and the OpenAPI HTTP endpoint at process startup. This flag is not authentication: use only on loopback or behind a separately qualified access boundary. Internal `app.openapi()` export and canonical snapshot checks remain enabled. Existing public GitHub Pages and repository snapshots are unaffected; their access policy requires a separate operational decision.
