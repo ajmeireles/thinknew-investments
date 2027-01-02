@@ -30,7 +30,7 @@ jobs:
       group: frontend-build-${{ github.ref }}-${{ github.event_name }}
       cancel-in-progress: true
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: frontend
@@ -80,13 +80,14 @@ jobs:
         run: npm run build -- --outDir dist-api-test
       - name: Browser smoke tests
         env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           EXPECT_CONFIGURED_AUTH: ${{ github.ref == 'refs/heads/main' && vars.WORKOS_CLIENT_ID != '' }}
         run: |
           mkdir -p "$RUNNER_TEMP/browser-test"
           cp tests/browser-tooling/package*.json "$RUNNER_TEMP/browser-test/"
           npm ci --prefix "$RUNNER_TEMP/browser-test" --no-fund --no-audit
           npm audit --prefix "$RUNNER_TEMP/browser-test" --audit-level=high
-          "$RUNNER_TEMP/browser-test/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/browser-test/node_modules/.bin/playwright" install --with-deps chromium webkit
           npm exec -- vite preview --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/frontend-server.log" 2>&1 &
           server_pid=$!
           npm exec -- vite preview --host 127.0.0.1 --port 4174 --strictPort --outDir dist-auth-test > "$RUNNER_TEMP/auth-server.log" 2>&1 &
@@ -101,6 +102,7 @@ jobs:
           done
           if [ "$ready" != true ]; then cat "$RUNNER_TEMP/frontend-server.log" "$RUNNER_TEMP/auth-server.log"; exit 1; fi
           node tests/browser-smoke.mjs
+          node tests/iphone-browser.mjs
           node tests/auth-browser.mjs
           npm exec -- vite preview --host 127.0.0.1 --port 4175 --strictPort --outDir dist-api-test > "$RUNNER_TEMP/api-preview.log" 2>&1 &
           preview_pid=$!

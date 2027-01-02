@@ -1,0 +1,5 @@
+type Props = { email?: string; status: string; pending?: boolean; open: boolean; toggle: () => void; navigate: () => void; signOut: () => void };
+
+export function ProfileMenu({ email, status, pending, open, toggle, navigate, signOut }: Props) {
+  return <div className="menu-anchor"><button className="profile-button" aria-label="Account" aria-haspopup="menu" aria-expanded={open} onClick={toggle}><span className="avatar" aria-hidden="true">{email ? email[0].toUpperCase() : "◎"}</span><span className="profile-identity" title={email}>{email ?? "Account"}</span>⌄</button>{open && <div className="top-menu profile-menu" role="menu"><div className="profile-summary"><strong>{email ?? "Account"}</strong><small>{status === "authenticated" ? "Signed in · demo identity" : status === "loading" ? "Checking session…" : status === "expired" ? "Session expired" : "Not signed in"}</small></div><button role="menuitem" onClick={navigate}>Account access</button>{(status === "authenticated" || status === "unsupported") && <button role="menuitem" disabled={pending} onClick={signOut}>Sign out</button>}</div>}</div>;
+}

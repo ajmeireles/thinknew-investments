@@ -169,11 +169,11 @@ jobs:
           trap 'rm -f emulator-test.html emulator-test.jsx emulator-test.mjs' EXIT
           node emulator-test.mjs
           # Exercise the actual application in a temporary test-only source copy.
-          cp src/features/auth/Account.tsx "$RUNNER_TEMP/Account.original.tsx"
-          trap 'cp "$RUNNER_TEMP/Account.original.tsx" src/features/auth/Account.tsx; rm -f emulator-test.html emulator-test.jsx emulator-test.mjs' EXIT
+          cp src/features/auth/AccountSession.tsx "$RUNNER_TEMP/Account.original.tsx"
+          trap 'cp "$RUNNER_TEMP/Account.original.tsx" src/features/auth/AccountSession.tsx; rm -f emulator-test.html emulator-test.jsx emulator-test.mjs' EXIT
           python - <<'PY'
           from pathlib import Path
-          p=Path("src/features/auth/Account.tsx")
+          p=Path("src/features/auth/AccountSession.tsx")
           s=p.read_text()
           old="devMode={false}"
           assert s.count(old)==1

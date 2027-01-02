@@ -113,6 +113,7 @@ try {
   const shell = page.locator(".shell");
   await page.getByRole("button", {name:"Close menu", exact:true}).click();
   assert.equal(await page.locator("aside.side.collapsed").count(), 1);
+  await page.screenshot({path:join(evidence,"08-sidebar-collapsed.png"),fullPage:true});
   await page.getByRole("button", {name:"Open menu", exact:true}).click();
   assert.equal(await page.getByRole("button", {name:"Language", exact:true}).isDisabled(), true);
   await page.getByRole("button", {name:"Change theme", exact:true}).click();
@@ -123,6 +124,7 @@ try {
   assert.equal(await shell.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(14, 21, 34)");
   await page.getByRole("button", {name:"Settings", exact:true}).click();
   await page.getByRole("dialog", {name:"Display settings"}).waitFor();
+  await page.screenshot({path:join(evidence,"09-display-settings.png"),fullPage:true});
   await page.getByRole("dialog").locator("select").selectOption("compact");
   assert.match(await shell.getAttribute("class"), /density-compact/);
   await page.getByRole("button", {name:"Reset appearance", exact:true}).click();
@@ -132,6 +134,9 @@ try {
   await page.getByRole("button", {name:"Refresh", exact:true}).click();
   await page.getByRole("status").filter({hasText:"API not configured — synthetic preview only."}).waitFor();
   await page.getByRole("button", {name:"Account",exact:true}).click();
+  await page.getByRole("menuitem", {name:"Account access"}).waitFor();
+  await page.screenshot({path:join(evidence,"10-profile-menu.png"),fullPage:true});
+  await page.getByRole("menuitem", {name:"Account access"}).click();
   const accountConfigured = await page.getByRole("button", {name:"Create account"}).count() === 1;
   if (accountConfigured) {
     await page.getByText("Use the secure WorkOS sign-in page to register or access your account.").waitFor();
