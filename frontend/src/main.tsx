@@ -17,7 +17,7 @@ const paletteNames: Record<Palette, string> = {
 
 function InvestmentsApp() {
   const account = useAccount();
-  const [page, setPage] = useState<Page>("overview");
+  const [page, setPage] = useState<Page>(returningFromAuth ? "account" : "overview");
   const [selected, setSelected] = useState<string[]>(() => {
     try { const value: unknown = JSON.parse(localStorage.getItem("thinknew-demo-selection-v1") ?? "[]"); return Array.isArray(value) ? instruments.filter(x => value.includes(x.isin)).map(x => x.isin) : []; } catch { return []; }
   });
