@@ -1,0 +1,48 @@
+name: WorkOS emulator qualification
+on:
+  push:
+    branches: [test/workos-emulator-qualification]
+  pull_request:
+    paths:
+      - '.github/workflows/workos-emulator-qualification.yml'
+permissions:
+  contents: read
+jobs:
+  emulator-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify isolated emulator with synthetic user
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          mkdir workos-qualification
+          cd workos-qualification
+          npm init -y
+          npm install --save-exact @workos/emulate@0.20.0
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { createEmulator } from '@workos/emulate';
+          const email = 'qualification@example.invalid';
+          const emulator = await createEmulator({
+            port: 0,
+            seed: { users: [{ email, password: 'synthetic-only-password' }] },
+          });
+          try {
+            const url = new URL(emulator.url);
+            assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(url.hostname));
+            const response = await fetch(new URL('/user_management/users', url), {
+              headers: { Authorization: 'Bearer ' + emulator.apiKey },
+              redirect: 'error',
+            });
+            assert.equal(response.status, 200);
+            const result = await response.json();
+            assert.ok(result.data.some(user => user.email === email));
+            console.log('PASS: isolated emulator and synthetic user listing');
+          } finally {
+            await emulator.close();
+          }
+          JS
