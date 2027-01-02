@@ -7,11 +7,7 @@ import { Account, useAccount } from "./features/auth/Account";
 import type { Page } from "./layout/types";
 import { Sidebar } from "./layout/Sidebar";
 import { DisplaySettings } from "./layout/DisplaySettings";
-type Palette = "default" | "soft" | "bw" | "nano" | "radiant" | "house" | "chiptune";
-
-const paletteNames: Record<Palette, string> = {
-  default: "Default", soft: "Soft", bw: "B&W", nano: "Nano", radiant: "Radiant", house: "House", chiptune: "Chiptune"
-};
+import { Header, type Palette, type Menu } from "./layout/Header";
 
 export function InvestmentsApp() {
   const account = useAccount();
@@ -23,7 +19,7 @@ export function InvestmentsApp() {
   const [navCollapsed, setNavCollapsed] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [palette, setPalette] = useState<Palette>("default");
-  const [menu, setMenu] = useState<"language" | "palette" | "profile" | "settings" | null>(null);
+  const [menu, setMenu] = useState<Menu>(null);
   const [apiStatus, setApiStatus] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [density, setDensity] = useState<"comfortable" | "compact">("comfortable");
@@ -44,17 +40,7 @@ export function InvestmentsApp() {
   return <div className={`shell theme-${theme} palette-${palette} density-${density}`} data-auth-status={account.status}>
     <Sidebar page={page} navCollapsed={navCollapsed} navigate={navigate} />
     <main className="main">
-      <header className="top">
-        <div className="top-left"><button className="icon-button menu-button" aria-label={navCollapsed ? "Open menu" : "Close menu"} onClick={() => setNavCollapsed(value => !value)}>{navCollapsed ? "☰" : "☰"}</button><div className="brand-title">ThinkNew Financial</div><div className="crumb">{page === "overview" ? "Portfolio / Overview" : page === "holdings" ? "Portfolio / Demo portfolio" : page === "account" ? "Workspace / Account" : "Research / Instruments"}</div></div>
-        <div className="top-right">
-          <button className="top-control" aria-label="Language" disabled title="Translations not implemented">English</button>
-          <div className="menu-anchor"><button className="icon-button" aria-label="Change theme" aria-haspopup="menu" aria-expanded={menu === "palette"} onClick={() => setMenu(menu === "palette" ? null : "palette")}>◉</button>{menu === "palette" && <div className="top-menu palette-menu" role="menu">{(Object.keys(paletteNames) as Palette[]).map(item => <button role="menuitem" key={item} className={item === palette ? "selected" : ""} onClick={() => { setPalette(item); setMenu(null); }}>{paletteNames[item]}</button>)}</div>}</div>
-          <button className="icon-button" aria-label={theme === "light" ? "Toggle dark mode" : "Toggle light mode"} onClick={() => setTheme(value => value === "light" ? "dark" : "light")}>{theme === "light" ? "☾" : "☀"}</button>
-          <button className="icon-button" aria-label="Settings" onClick={() => setMenu(menu === "settings" ? null : "settings")}>⚙</button>
-          <button className="icon-button" aria-label="Refresh" disabled={refreshing} onClick={() => void refresh()}>↻</button>
-          <div className="menu-anchor"><button className="profile-button" aria-label="Account" aria-haspopup="menu" aria-expanded={menu === "profile"} onClick={() => { setPage("account"); setMenu(menu === "profile" ? null : "profile"); }}><span className="avatar" aria-hidden="true">{account.email ? account.email[0].toUpperCase() : "◎"}</span><span className="profile-identity" title={account.email}>{account.email ?? "Account"}</span>⌄</button>{menu === "profile" && <div className="top-menu profile-menu" role="menu"><div className="profile-summary"><strong>{account.email ?? "Account"}</strong><small>{account.status === "authenticated" ? "Signed in · demo identity" : account.status === "loading" ? "Checking session…" : account.status === "expired" ? "Session expired" : "Not signed in"}</small></div><button role="menuitem" onClick={() => navigate("account")}>Account access</button>{(account.status === "authenticated" || account.status === "unsupported") && <button role="menuitem" disabled={account.pending} onClick={() => {setMenu(null); account.signOut?.();}}>Sign out</button>}</div>}</div>
-        </div>
-      </header>
+      <Header page={page} navCollapsed={navCollapsed} toggleNav={() => setNavCollapsed(value => !value)} theme={theme} toggleTheme={() => setTheme(value => value === "light" ? "dark" : "light")} palette={palette} selectPalette={item => { setPalette(item); setMenu(null); }} menu={menu} setMenu={setMenu} refreshing={refreshing} refresh={() => void refresh()} profile={{ email: account.email, status: account.status, pending: account.pending, open: menu === "profile", toggle: () => { setPage("account"); setMenu(menu === "profile" ? null : "profile"); }, navigate: () => navigate("account"), signOut: () => { setMenu(null); account.signOut?.(); } }} />
       {apiStatus && <div className="refresh-status" role="status">{apiStatus}</div>}
       <div className="content">{page === "account" && <Account />}{page !== "account" && <>{storageError && <p role="alert">Local storage unavailable; changes may not survive reload.</p>}{page === "catalogue" ? <Catalogue selected={selected} onToggle={toggle} /> : page === "holdings" ? <section className="panel allocation"><h1>Demo portfolio</h1><p>Selected instruments only. No actual holdings, quantities or valuations.</p><p aria-live="polite">{selected.length} selected</p>{!selected.length && <p>No instruments selected.</p>}{instruments.filter(x => selected.includes(x.isin)).map(x => <div className="allocation-row" key={x.isin}><span>{x.ticker} — {x.name}</span><button className="pill" onClick={() => toggle(x.isin)}>Remove {x.ticker}</button></div>)}<button className="button" onClick={() => navigate("catalogue")}>Browse instruments</button></section> : <Overview />}</>}</div>
       {menu === "settings" && <DisplaySettings density={density} setDensity={setDensity} close={() => setMenu(null)} reset={() => { setTheme("light"); setPalette("default"); setDensity("comfortable"); }} />}
