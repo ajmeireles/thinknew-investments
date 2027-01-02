@@ -85,6 +85,8 @@ try {
     await page.getByRole("button",{name:"Change theme",exact:true}).click();
     const selectedPalette = page.getByRole("menuitem",{name:"Radiant",exact:true});
     await assertControlContrast(selectedPalette);
+    const paletteBounds = await page.getByRole("menu").evaluate(e => ({left:e.getBoundingClientRect().left,right:e.getBoundingClientRect().right,width:innerWidth}));
+    assert.ok(paletteBounds.left >= 0 && paletteBounds.right <= paletteBounds.width + 1, "Palette menu outside viewport: " + JSON.stringify(paletteBounds));
     await capture("radiant-dark-palette");
     await selectedPalette.click();
     await page.getByRole("button",{name:"Settings",exact:true}).click();
@@ -94,5 +96,5 @@ try {
     await page.getByRole("button",{name:"Done",exact:true}).click();
   }
   assert.deepEqual(errors,[]);
-  await writeFile(join(evidence,"report.md"),"Revision: "+process.env.GITHUB_SHA+"\nPR head: "+(process.env.PR_HEAD_SHA || process.env.GITHUB_SHA)+"\nWebKit iPhone 13 emulation, synthetic data only. PASS: tested states, horizontal overflow and uncaught errors. Unconfigured build additionally checks light/dark density selector appearance, 44px height, selection and targeted computed-color contrast, plus dark theme toggle and selected palette contrast. Screenshots require visual review; full accessibility and physical iPhone not qualified. Configured build tests anonymous gate only.\n");
+  await writeFile(join(evidence,"report.md"),"Revision: "+process.env.GITHUB_SHA+"\nPR head: "+(process.env.PR_HEAD_SHA || process.env.GITHUB_SHA)+"\nWebKit iPhone 13 emulation, synthetic data only. PASS: tested states, horizontal overflow and uncaught errors. Unconfigured build additionally checks light/dark density selector appearance, 44px height, selection and targeted computed-color contrast, plus dark theme toggle and selected palette contrast and menu viewport bounds. Screenshots require visual review; full accessibility and physical iPhone not qualified. Configured build tests anonymous gate only.\n");
 } finally { await browser.close(); }
